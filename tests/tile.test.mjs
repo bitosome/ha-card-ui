@@ -6,7 +6,7 @@ for (const key of ["window", "document", "Document", "HTMLElement", "Element", "
   Object.defineProperty(globalThis, key, { value: window[key], configurable: true });
 }
 const { render } = await import("lit");
-const { deviceTile, tileStyles, entityStateText, humanizeState, isEntityUnavailable, isPlainOnOff } = await import("../dist/index.js");
+const { deviceTile, tileStyles, familyStyles, DESIGN_TOKENS_CSS, entityStateText, humanizeState, isEntityUnavailable, isPlainOnOff } = await import("../dist/index.js");
 
 const mount = (options) => {
   const container = document.createElement("div");
@@ -68,11 +68,18 @@ test("the icon stays left of the name at every width, and the wrapper stays out 
   assert.match(rules, /\.family-device-tile\s*\{[^}]*container: family-device-tile \/ inline-size/);
 });
 
-test("tile tokens are opaque faces, capped corners and a readable icon on a fill", () => {
-  assert.match(rules, /--tile-border-radius: min\(16px, var\(--ha-card-border-radius, 16px\)\)/);
-  assert.match(rules, /--tile-face: color-mix\(in srgb, var\(--family-surface\) 91%, var\(--primary-text-color\) 9%\)/);
-  assert.doesNotMatch(rules, /--family-tile:/, "metric and weather surfaces change only when a card asks for it");
-  assert.match(rules, /--icon-on-fill: rgba\(0, 0, 0, 0\.82\)/);
+test("every card gets the Space Hub faces, corners and flat tiles from the family tokens", () => {
+  const family = familyStyles.cssText;
+  assert.match(DESIGN_TOKENS_CSS, /--tile-border-radius: min\(16px, var\(--ha-card-border-radius, 16px\)\)/);
+  assert.match(DESIGN_TOKENS_CSS, /--tile-shadow-default: none/);
+  assert.match(DESIGN_TOKENS_CSS, /--tile-gap: 8px/);
+  assert.match(family, /--tile-face: color-mix\(in srgb, var\(--family-surface\) 91%, var\(--primary-text-color\) 9%\)/);
+  assert.match(family, /--family-tile: var\(--tile-face\)/);
+  assert.match(family, /--icon-on-fill: rgba\(0, 0, 0, 0\.82\)/);
+  assert.doesNotMatch(rules, /:host/, "one definition of the tokens");
+  // A card may dim its disabled buttons; a tile whose command is on its way must stay readable.
+  assert.match(rules, /\.family-device-face\[aria-busy="true"\]:disabled \{ opacity: 1; cursor: progress; \}/);
+  assert.match(family, /--family-muted-active: color-mix\(in srgb, var\(--secondary-text-color\) 50%, var\(--primary-text-color\)\)/);
 });
 
 test("entity states in words", () => {

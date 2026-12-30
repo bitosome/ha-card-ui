@@ -164,7 +164,7 @@ export const mediaControlStyles = css`
     width: var(--family-media-button-size, 44px);
     height: var(--family-media-button-size, 44px);
     padding: 0;
-    border-radius: var(--tile-border-radius, 12px);
+    border-radius: 50%;
     background: rgba(0, 0, 0, 0.42);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
     backdrop-filter: blur(4px);

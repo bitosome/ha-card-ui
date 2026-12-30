@@ -51,7 +51,7 @@ test("zoom reset only shows when zoomed and navigation arrows are labelled", () 
 test("the control row is Camera Card's compact row, and fullscreen keeps it", () => {
   const css = mediaControlStyles.cssText;
   assert.match(css, /\.family-media-controls\s*\{[^}]*top: var\(--family-media-inset-top, 8px\);[^}]*right: var\(--family-media-inset-right, 8px\);[^}]*justify-content: flex-end;[^}]*gap: 8px;/);
-  assert.match(css, /\.family-media-button\s*\{[^}]*width: var\(--family-media-button-size, 44px\);[^}]*border-radius: var\(--tile-border-radius, 12px\);[^}]*background: rgba\(0, 0, 0, 0\.42\);/);
+  assert.match(css, /\.family-media-button\s*\{[^}]*width: var\(--family-media-button-size, 44px\);[^}]*border-radius: 50%;[^}]*background: rgba\(0, 0, 0, 0\.42\);/);
   // Fullscreen only grows the insets for notches; there is no separate desktop layout.
   assert.match(css, /:fullscreen\s*\{\s*--family-media-inset-top: max\(8px,/);
   assert.match(css, /\.family-media-fullscreen,\s*\[data-media-fullscreen\]\s*\{\s*--family-media-inset-top: max\(8px,/);

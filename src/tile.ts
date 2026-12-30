@@ -85,22 +85,10 @@ export function deviceTile(options: DeviceTileOptions): TemplateResult {
 }
 
 /**
- * The Space Hub tile look: opaque faces, 16px corners, icon discs and the device tile.
- * Compose it after `designTokens` and `familyStyles`, whose tile radius it replaces.
- * `--family-tile` (metrics, weather) keeps its lighter surface unless the card points it at `--tile-face`.
+ * The device tile and its face. Tile faces, corners and disc colours are family tokens
+ * (`designTokens`, `familyStyles`); compose this after them.
  */
 export const tileStyles = css`
-  :host {
-    /* Rounder than a chip and tighter than the card around them. */
-    --tile-border-radius: min(16px, var(--ha-card-border-radius, 16px));
-    /* Opaque, so a glow can only show around a tile and never through it. */
-    --tile-face: color-mix(in srgb, var(--family-surface) 91%, var(--primary-text-color) 9%);
-    --tile-face-active: color-mix(in srgb, var(--family-surface) 86%, var(--primary-text-color) 14%);
-    --disc-rest: color-mix(in srgb, var(--primary-text-color) 9%, transparent);
-    /* Icons on the amber, green and blue fills: dark in every theme, white is unreadable there. */
-    --icon-on-fill: rgba(0, 0, 0, 0.82);
-  }
-
   /* Face for a card's own <button>; the wrapper around it needs a definite width. */
   .family-device-face {
     position: relative;
@@ -124,6 +112,11 @@ export const tileStyles = css`
     transition: background-color 0.16s ease;
   }
   .family-device-face.on { background: var(--tile-face-active); }
+  .family-device-face.on .family-device-state,
+  .family-device-face.on .family-device-readings { color: var(--family-muted-active); }
+  .family-device-face:disabled { cursor: default; }
+  /* A command on its way stays fully readable, also where the card dims its disabled buttons. */
+  .family-device-face[aria-busy="true"]:disabled { opacity: 1; cursor: progress; }
   .family-device-face:focus-visible { outline: 3px solid var(--primary-color); outline-offset: -3px; }
 
   /* The container is inside the tile face, never on the tile wrapper: a container is a stacking

@@ -321,12 +321,12 @@ export const componentStyles = css`
     align-items: center;
   }
   .family-action.destructive {
-    color: var(--family-error, var(--error-color, var(--status-alert-color, #e53935)));
+    color: var(--family-error-text, var(--error-color, var(--status-alert-color, #e53935)));
     background: color-mix(in srgb, var(--family-error, var(--error-color, var(--status-alert-color, #e53935))) 10%, transparent);
   }
   .family-action.quiet {
     background: transparent;
-    color: color-mix(in srgb, var(--primary-color) 70%, var(--primary-text-color));
+    color: var(--family-accent-text, var(--primary-color));
   }
   @media (hover: hover) {
     .family-action.quiet:not(:disabled):hover {
@@ -334,7 +334,7 @@ export const componentStyles = css`
     }
   }
   .family-toggle[aria-pressed="true"] {
-    background: color-mix(in srgb, var(--primary-color) 14%, var(--family-surface));
+    background: color-mix(in srgb, var(--primary-color) 16%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-color) 40%, transparent);
   }
   .family-toggle[aria-pressed="true"] ha-icon {
@@ -405,11 +405,8 @@ export const componentStyles = css`
   }
   .family-chip[data-tone]:not([data-tone="neutral"]):not([data-tone="unavailable"]) {
     color: var(--primary-text-color);
-    background: color-mix(
-      in srgb,
-      var(--family-tone) 14%,
-      var(--family-surface)
-    );
+    /* Over whatever is under the chip: the card surface in a header, a lighter face in a tile. */
+    background: color-mix(in srgb, var(--family-tone) 14%, transparent);
   }
   .family-chip[data-tone="unavailable"] {
     color: var(--family-unavailable, var(--secondary-text-color));

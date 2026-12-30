@@ -20,7 +20,7 @@ export const DESIGN_TOKENS_CSS = `
     --chip-padding: 2px 2px;
     --chip-text-font-weight: 700;
     --chip-text-font-size: var(--chip-font-size, 12px);
-    --chip-background-color: rgba(0,0,0,0.06);
+    --chip-background-color: color-mix(in srgb, var(--primary-text-color) 9%, transparent);
     --chip-border-radius: var(--ha-badge-border-radius, 999px);
     --chip-gap: 6px;
     --main-light-on-bg: linear-gradient(135deg,#ffcf57,#ffb200);
@@ -81,16 +81,20 @@ export const DESIGN_TOKENS_CSS = `
     --glow-z-index: 1;
 
     /* Tile shape control */
-    --tile-border-radius: var(--ha-card-border-radius, 12px);
+    /* Rounder than a chip and tighter than the card around the tiles. */
+    --tile-border-radius: min(16px, var(--ha-card-border-radius, 16px));
 
     /* Common gaps and spacing */
     --small-gap: 2px;
     --medium-gap: 6px;
     --large-gap: 12px;
+    /* Between tiles, and between a tile and the row under it. */
+    --tile-gap: 8px;
 
     /* Shadow variables */
-    --tile-shadow-default: 0 6px 18px rgba(0,0,0,0.10);
-    --tile-shadow-hover: 0 12px 24px rgba(0,0,0,0.16);
+    /* Tiles are flat: the face separates them, and only a glow surrounds one. */
+    --tile-shadow-default: none;
+    --tile-shadow-hover: none;
     --tile-shadow-active: 0 18px 40px var(--pulse-strong, rgba(0,0,0,0.18)), 0 6px 18px var(--pulse-weak, rgba(0,0,0,0.10));
   }
 `;

@@ -198,6 +198,14 @@ test("left axis labels default to their series colour; the readout colours secon
   assert.equal(strong("rain").getAttribute("style"), "color:var(--rain)");
   assert.equal(strong("temperature").getAttribute("style"), null);
   host.remove();
+  // Without its own colour the value reads as secondary text: the default line colour is too faint for words.
+  const plain = mountHost([{ ...combined, series: [{ ...combined.series[0], color: undefined }, combined.series[1]] }]);
+  await plain.updateComplete;
+  assert.equal(plain.shadowRoot.querySelector(".family-chart-readout strong[data-series=rain]").getAttribute("style"),
+    "color:var(--family-chart-series-2, var(--secondary-text-color))");
+  assert.equal(slider(plain).querySelector(".family-chart-axis-left").getAttribute("style"),
+    "fill:var(--family-chart-series-2, var(--secondary-text-color))");
+  plain.remove();
 });
 
 const pointer = (type, init) => new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 1, ...init });
@@ -530,7 +538,7 @@ test("chartStyles: theme-derived, 11px family-font labels, pan-y, reduced motion
   assert.match(cssText, /\.family-chart-time-line\s*\{\s*stroke-dasharray: 3 3;/);
   assert.match(cssText, /\.family-chart:focus-visible\s*\{[^}]*outline: 3px solid var\(--primary-color\);[^}]*outline-offset: -3px;/);
   assert.match(cssText, /@media \(hover: hover\)\s*\{\s*\.family-chart\s*\{\s*cursor: pointer;/);
-  assert.match(cssText, /--family-chart-background,\s*color-mix\(in srgb, var\(--family-surface/);
+  assert.match(cssText, /--family-chart-background,\s*var\(--family-tile,/);
   assert.match(cssText, /border-radius: var\(--family-chart-radius, var\(--tile-border-radius, 12px\)\);/);
 });
 

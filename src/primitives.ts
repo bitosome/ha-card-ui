@@ -55,11 +55,16 @@ export const familyStyles = css`
       --ha-card-background,
       var(--card-background-color, #fff)
     );
-    --family-tile: color-mix(
-      in srgb,
-      var(--family-surface) 96%,
-      var(--primary-text-color) 4%
-    );
+    /* The Space Hub tile faces. Opaque, so a glow shows around a tile and never through it. */
+    --tile-face: color-mix(in srgb, var(--family-surface) 91%, var(--primary-text-color) 9%);
+    --tile-face-active: color-mix(in srgb, var(--family-surface) 86%, var(--primary-text-color) 14%);
+    --family-tile: var(--tile-face);
+    /* Secondary text on the brighter active face, where the plain secondary colour is too faint. */
+    --family-muted-active: color-mix(in srgb, var(--secondary-text-color) 50%, var(--primary-text-color));
+    /* Icon discs and status chips at rest, and a dark icon on the amber, green and blue
+       fills: white is unreadable there in every theme. */
+    --disc-rest: color-mix(in srgb, var(--primary-text-color) 9%, transparent);
+    --icon-on-fill: rgba(0, 0, 0, 0.82);
     --family-muted: var(--secondary-text-color);
     --family-radius: var(--ha-card-border-radius, 24px);
     --family-font: var(
@@ -74,6 +79,15 @@ export const familyStyles = css`
     --family-caution: var(--status-caution-color, #ffca28);
     --family-warning: var(--warning-color, var(--status-warn-color, #ff9800));
     --family-error: var(--error-color, var(--status-alert-color, #e53935));
+    /* The same tones as words: at least 4.5:1 on a resting tile face in the owner's theme and in
+       Home Assistant's own dark and light themes. */
+    --family-accent-text: color-mix(in srgb, var(--primary-color) 55%, var(--primary-text-color));
+    --family-active-text: color-mix(in srgb, var(--family-active) 55%, var(--primary-text-color));
+    --family-heat-text: color-mix(in srgb, var(--status-heat-color, #ff7043) 45%, var(--primary-text-color));
+    --family-success-text: color-mix(in srgb, var(--family-success) 60%, var(--primary-text-color));
+    --family-caution-text: color-mix(in srgb, var(--family-caution) 45%, var(--primary-text-color));
+    --family-warning-text: color-mix(in srgb, var(--family-warning) 50%, var(--primary-text-color));
+    --family-error-text: color-mix(in srgb, var(--family-error) 55%, var(--primary-text-color));
     --family-active: var(--status-active-color, #42a5f5);
     /* Readable text colour for missing data; always paired with a text label. */
     --family-unavailable: var(--secondary-text-color);
@@ -206,13 +220,14 @@ export const headerStyles = css`
     padding: 8px 8px 3px;
   }
   .family-brand {
-    width: 44px;
-    height: 44px;
-    flex: 0 0 44px;
-    border-radius: 50%;
+    width: 46px;
+    height: 46px;
+    flex: 0 0 46px;
+    border-radius: 14px;
     display: grid;
     place-items: center;
-    background: color-mix(in srgb, var(--primary-color) 10%, transparent);
+    background: var(--disc-rest);
+    color: var(--secondary-text-color);
   }
   .family-brand ha-icon {
     width: 26px;
@@ -227,7 +242,6 @@ export const headerStyles = css`
     font-size: 18px;
     font-weight: 700;
     line-height: 1.25;
-    letter-spacing: -0.02em;
     margin: 0;
     overflow-wrap: anywhere;
   }
@@ -286,7 +300,7 @@ export const metricStyles = css`
     grid-column: 1/-1;
     grid-row: 2;
     min-width: 0;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.3;
     overflow-wrap: anywhere;
   }
@@ -296,15 +310,15 @@ export const metricStyles = css`
     flex-wrap: wrap;
     gap: 2px 3px;
     font-size: clamp(22px, 6.4cqw, 28px);
-    font-weight: 550;
-    letter-spacing: -0.03em;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
   .family-metric-value small {
-    font-size: 10px;
-    font-weight: 500;
+    font-size: 12px;
+    font-weight: 400;
     letter-spacing: 0;
     color: var(--secondary-text-color);
   }
@@ -351,7 +365,7 @@ export const telemetryStyles = css`
     border-inline-end: 0;
   }
   .family-telemetry-label {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--secondary-text-color);
     line-height: 1.35;
     overflow-wrap: anywhere;
@@ -359,7 +373,7 @@ export const telemetryStyles = css`
   .family-telemetry-value {
     max-width: 100%;
     font-size: 13px;
-    font-weight: 550;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
@@ -375,7 +389,7 @@ export const navigationStyles = css`
     grid-template-columns: repeat(var(--family-nav-columns, 4), minmax(0, 1fr));
     gap: 4px;
     padding: 5px;
-    background: color-mix(in srgb, var(--primary-text-color) 5%, transparent);
+    background: var(--family-tile);
     border-radius: var(--tile-border-radius, 12px);
     position: relative;
     z-index: 1;
@@ -392,7 +406,7 @@ export const navigationStyles = css`
     background: transparent;
     border-radius: max(0px, calc(var(--tile-border-radius, 12px) - 3px));
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--secondary-text-color);
     cursor: pointer;
   }

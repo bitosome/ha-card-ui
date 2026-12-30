@@ -610,7 +610,7 @@ export class FamilyChartController implements ReactiveController {
     // A slider needs aria-valuenow: on a synced time without a value here it is the nearest
     // point's index (where the arrow keys continue from) and aria-valuetext reads "No data".
     const secondarySeries = model.series.find(({ series }) => series.axis === "secondary")?.series;
-    const secondaryColor = options.axes.secondary?.color ?? (secondarySeries ? chartSeriesColor(secondarySeries) : undefined);
+    const secondaryColor = options.axes.secondary?.color ?? (secondarySeries ? chartTextColor(secondarySeries) : undefined);
     return html`<div class="family-chart-body" ${ref(this.bodyRef(id))}>
       <svg
         class="family-chart"
@@ -725,6 +725,16 @@ function laneItem(entry: LaneText): TemplateResult {
 }
 
 /**
+ * The series colour for words: its readout value and its axis labels. The default line colour of
+ * a secondary series is too faint for text, so without a `color` it reads as secondary text.
+ */
+function chartTextColor(series: Pick<ChartSeries, "color" | "emphasis">): string {
+  return series.color || (series.emphasis === "secondary"
+    ? "var(--family-chart-series-2, var(--secondary-text-color))"
+    : chartSeriesColor(series));
+}
+
+/**
  * Default readout: time span + one strong per series value; `extra` appends e.g. a weather icon.
  * A series without a value at the selected time reads "–" (accessible name "No data").
  * What the lanes show at the selected time belongs in the period line (`chartPeriodLine`,
@@ -754,7 +764,7 @@ export function chartReadout<T>(
       }
       // Secondary series (by emphasis or axis) take their colour; primary values read in the primary text colour.
       const secondary = series.emphasis === "secondary" || series.axis === "secondary";
-      const color = secondary && !series.colorAt ? chartSeriesColor(series) : undefined;
+      const color = secondary && !series.colorAt ? chartTextColor(series) : undefined;
       return html`<strong data-series=${series.id} style=${color ? `color:${color}` : nothing}>${series.format(point.v as number)}</strong>`;
     }), ...(options.periods ? laneTexts(model).map(laneItem) : [])]}
     ${options.extra ?? nothing}
@@ -899,7 +909,7 @@ export const chartStyles = css`
     border-radius: var(--family-chart-radius, var(--tile-border-radius, 12px));
     background: var(
       --family-chart-background,
-      color-mix(in srgb, var(--family-surface, var(--card-background-color, #fff)) 94%, var(--primary-color, #03a9f4))
+      var(--family-tile, color-mix(in srgb, var(--card-background-color, #fff) 91%, var(--primary-text-color, #212121)))
     );
     color: var(--secondary-text-color);
     overflow: hidden;
@@ -1118,7 +1128,6 @@ export const chartStyles = css`
   }
   .family-chart .family-chart-axis-left {
     text-anchor: start;
-    opacity: 0.9;
   }
   .family-chart .family-chart-time-start {
     text-anchor: start;
