@@ -345,7 +345,10 @@ test("shared actions prevent duplicate pending clicks and chips escape labels", 
     })}`,
     node,
   );
-  assert.equal(node.querySelector("button").disabled, true);
+  const save = node.querySelector("button");
+  assert.equal(save.getAttribute("aria-disabled"), "true");
+  save.click();
+  assert.equal(clicks, 0);
   assert.equal(node.querySelector("script"), null);
   assert.match(node.textContent, /Unavailable/);
 });
@@ -388,12 +391,14 @@ test("glow scope keeps wrappers neutral and every shared surface above the under
 test("pending actions replace their decorative icon, block repeats and restore ready behavior", () => {
   const node = document.createElement("div");
   let calls = 0;
-  const draw = (pending) => render(actionPill({
-    label: "Unlock", icon: "mdi:lock-outline", pending,
+  const draw = (pending, disabled = false) => render(actionPill({
+    label: "Unlock", icon: "mdi:lock-outline", pending, disabled,
     pendingLabel: "Unlocking…", onClick: () => calls++,
   }), node);
   draw(true);
   const button = node.querySelector("button");
+  assert.equal(button.disabled, false, "a disabled button would drop keyboard focus");
+  assert.equal(button.getAttribute("aria-disabled"), "true");
   assert.equal(button.getAttribute("aria-busy"), "true");
   assert.equal(button.textContent.trim(), "Unlocking…");
   assert.equal(button.querySelector("ha-icon"), null);
@@ -406,8 +411,13 @@ test("pending actions replace their decorative icon, block repeats and restore r
   assert.equal(button.getAttribute("aria-busy"), "false");
   assert.equal(button.querySelector(".family-pending-indicator"), null);
   assert.equal(button.querySelector("ha-icon").icon, "mdi:lock-outline");
+  assert.equal(button.getAttribute("aria-disabled"), "false");
   button.click();
   assert.equal(calls, 1);
+  draw(true, true);
+  assert.equal(button.disabled, false, "pending comes first, so a card that also disables it keeps the focus");
+  draw(false, true);
+  assert.equal(button.disabled, true);
 });
 
 test("balanced confirmation footer is opt-in and stays hidden behind a dirty guard", () => {

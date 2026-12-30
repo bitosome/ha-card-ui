@@ -523,7 +523,7 @@ export const controlStyles = css`
   }
   .family-segment[aria-checked="true"] {
     color: var(--primary-text-color);
-    background: color-mix(in srgb, var(--primary-color) 24%, transparent);
+    background: color-mix(in srgb, var(--primary-color) 14%, transparent);
     box-shadow: inset 0 0 0 1px var(--family-segmented-ring, var(--family-accent-text));
     /* Forced colours drop the tint and the ring. */
     outline: 1px solid transparent;
@@ -536,8 +536,10 @@ export const controlStyles = css`
     cursor: default;
     opacity: 0.45;
   }
-  /* A narrow segment wraps its label onto a second line before it is cut; the title has it all. */
+  /* A narrow segment wraps its label onto a second line before it is cut; the title has it all.
+     The clip needs the line height: 1.15 cuts the tail of a "g". */
   .family-segment-label {
+    line-height: 1.25;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;

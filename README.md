@@ -202,7 +202,7 @@ reference; this package is now their canonical implementation.
 
 ### Pending actions and confirmation buttons
 
-Use `pendingIndicator()` inside an action while its command is pending; pair it with a visible pending label and `aria-busy`. `actionPill({pending: true})` does this automatically. Reduced motion keeps the indicator static. A `family-visually-hidden` live region can announce progress without duplicating visible notices. Errors still need a visible recovery path.
+Use `pendingIndicator()` inside an action while its command is pending; pair it with a visible pending label and `aria-busy`. `actionPill({pending: true})` and `togglePill({pending: true})` do this automatically: they become `aria-disabled` and ignore presses instead of taking `disabled`, so the keyboard focus stays on the button, also when `disabled` is passed with it. Reduced motion keeps the indicator static. A `family-visually-hidden` live region can announce progress without duplicating visible notices. Errors still need a visible recovery path.
 
 Use `renderFamilyDialog(..., {footerLayout: "equal", ...})` for two confirmation actions. They share equal widths and a minimum 48px height; default dialog footer layouts are unchanged.
 

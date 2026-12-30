@@ -50,10 +50,14 @@ test("togglePill exposes aria-pressed and a visible check when selected", () => 
   assert.equal(off.getAttribute("aria-pressed"), "false");
   assert.equal(off.querySelector("ha-icon").icon, "mdi:calendar");
   assert.ok(off.querySelector(".family-toggle-check"), "the check keeps its slot so selection never shifts layout");
-  const busy = mount(togglePill({ label: "Schedule", pressed: true, pending: true, onClick() {} })).querySelector("button");
-  assert.ok(busy.disabled);
+  const busy = mount(togglePill({ label: "Schedule", pressed: true, pending: true, onClick: () => clicks++ })).querySelector("button");
+  assert.equal(busy.disabled, false, "a disabled button would drop keyboard focus");
+  assert.equal(busy.getAttribute("aria-disabled"), "true");
   assert.equal(busy.getAttribute("aria-busy"), "true");
   assert.ok(busy.querySelector(".family-pending-indicator"));
+  busy.click();
+  assert.equal(clicks, 1, "a second press waits for the first command");
+  assert.equal(mount(togglePill({ label: "Schedule", pressed: true, disabled: true, onClick() {} })).querySelector("button").disabled, true);
 });
 
 test("stateChip carries an accessible name, secondary line and popup hint", () => {
@@ -114,7 +118,7 @@ test("asyncState keeps loading, empty and failed history distinct", () => {
   retry.click();
   assert.equal(retried, 1);
   const retrying = mount(asyncState({ state: "error", onRetry() {}, retrying: true })).querySelector("button");
-  assert.ok(retrying.disabled);
+  assert.equal(retrying.getAttribute("aria-disabled"), "true");
 });
 
 test("every tone resolves through one family alias chain that keeps HA theme overrides", () => {

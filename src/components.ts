@@ -39,6 +39,7 @@ export interface ActionPillOptions {
   destructive?: boolean;
   emphasis?: ActionEmphasis;
   disabled?: boolean;
+  /** The command is on its way: a second press is ignored and focus stays. Wins over `disabled`. */
   pending?: boolean;
   pendingLabel?: string;
   title?: string;
@@ -65,9 +66,10 @@ export function actionPill(options: ActionPillOptions) {
     aria-label=${ifDefined(options.ariaLabel)}
     aria-haspopup=${ifDefined(options.hasPopup)}
     ?data-family-initial-focus=${!!options.initialFocus}
-    ?disabled=${options.disabled || options.pending}
+    ?disabled=${!!options.disabled && !options.pending}
+    aria-disabled=${options.disabled || options.pending ? "true" : "false"}
     aria-busy=${options.pending ? "true" : "false"}
-    @click=${options.onClick}
+    @click=${options.pending ? nothing : options.onClick}
   >
     ${options.pending ? pendingIndicator() : icon(options.icon)}${options.pending
       ? options.pendingLabel || "Saving…"
@@ -84,6 +86,7 @@ export function togglePill(options: {
   onClick: () => unknown;
   icon?: string;
   disabled?: boolean;
+  /** As in `actionPill`. */
   pending?: boolean;
   title?: string;
   ariaLabel?: string;
@@ -96,9 +99,10 @@ export function togglePill(options: {
     aria-pressed=${options.pressed ? "true" : "false"}
     title=${options.title || options.label}
     aria-label=${ifDefined(options.ariaLabel)}
-    ?disabled=${options.disabled || options.pending}
+    ?disabled=${!!options.disabled && !options.pending}
+    aria-disabled=${options.disabled || options.pending ? "true" : "false"}
     aria-busy=${options.pending ? "true" : "false"}
-    @click=${options.onClick}
+    @click=${options.pending ? nothing : options.onClick}
   >
     ${leading}<span>${options.label}</span><ha-icon
       class="family-toggle-check"
@@ -329,7 +333,7 @@ export const componentStyles = css`
     color: var(--family-accent-text, var(--primary-color));
   }
   @media (hover: hover) {
-    .family-action.quiet:not(:disabled):hover {
+    .family-action.quiet:not([aria-disabled="true"]):not(:disabled):hover {
       background: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
     }
   }

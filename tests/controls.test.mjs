@@ -289,6 +289,8 @@ test("new controls keep 44px targets, whole words, readable reasons and a direct
   assert.match(css, /\.family-segment \{[^}]*min-width: 44px;\s+min-height: 44px;/);
   assert.match(css, /grid-auto-columns: minmax\(min-content, 1fr\)/);
   assert.match(css, /-webkit-line-clamp: 2/);
+  assert.match(css, /\.family-segment-label \{\s*line-height: 1\.25;/, "a tighter line cuts the tail of a g");
+  assert.match(css, /\.family-segment\[aria-checked="true"\] \{[^}]*var\(--primary-color\) 14%/, "a stronger tint leaves the text under 4.5:1");
   assert.match(css, /\.family-row \{[^}]*min-height: 44px;/);
   // A card may dim its disabled buttons; the tile face and the second line must stay.
   assert.match(css, /\.family-row:disabled \{[^}]*opacity: 1;/);

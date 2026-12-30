@@ -127,7 +127,7 @@ export const familyStyles = css`
     opacity: 0.45;
     cursor: default;
   }
-  .family-action[aria-busy="true"]:disabled {
+  .family-action[aria-busy="true"] {
     opacity: 1;
     cursor: progress;
   }
