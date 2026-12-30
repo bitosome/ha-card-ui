@@ -6,7 +6,7 @@ for (const key of ["window", "document", "Document", "HTMLElement", "Element", "
   Object.defineProperty(globalThis, key, { value: window[key], configurable: true });
 }
 const { render } = await import("lit");
-const { deviceTile, tileStyles, familyStyles, DESIGN_TOKENS_CSS, entityStateText, humanizeState, isEntityUnavailable, isPlainOnOff } = await import("../dist/index.js");
+const { deviceTile, tileStyles, buildGlow, GLOW_COLORS, familyStyles, DESIGN_TOKENS_CSS, entityStateText, humanizeState, isEntityUnavailable, isPlainOnOff } = await import("../dist/index.js");
 
 const mount = (options) => {
   const container = document.createElement("div");
@@ -35,6 +35,18 @@ test("state, tone, hooks and at most two readings", () => {
   assert.deepEqual([...tile.querySelectorAll(".family-device-readings span")].map(text), ["86 W", "0.4 A"]);
   assert.match(tile.getAttribute("style"), /--family-device-icon-size:28px/);
   assert.ok(tile.classList.contains("door"));
+});
+
+test("every tone has its own fill and a glow of the same colour", () => {
+  assert.equal(mount({ name: "Bed", icon: "mdi:radiator", on: true, tone: "heat" }).querySelector(".family-device-disc.on").dataset.deviceTone, "heat");
+  const fills = { on: "--switch-on-color", power: "--switch-smart-on-color", alert: "--switch-lock-unlocked-color", heat: "--status-heat-color" };
+  for (const [tone, colour] of Object.entries(fills)) {
+    assert.match(rules, new RegExp(`\\.family-device-disc\\.on${tone === "on" ? "" : `\\[data-device-tone="${tone}"\\]`} \\{\\s*background: var\\(${colour},`));
+    assert.match(GLOW_COLORS[tone].weak, new RegExp(`var\\(${colour},`));
+    assert.match(GLOW_COLORS[tone].strong, new RegExp(`var\\(${colour},`));
+  }
+  assert.match(GLOW_COLORS.active.strong, /var\(--family-active,/);
+  assert.match(buildGlow(GLOW_COLORS.heat, "static", true).style, /--pulse-strong: color-mix\(in srgb, var\(--status-heat-color, #ff7043\) 26%, transparent\)/);
 });
 
 test("a missing entity cannot look healthy", () => {

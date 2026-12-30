@@ -3,6 +3,7 @@ export * from "./primitives.js";
 export * from "./flow.js";
 export * from "./components.js";
 export * from "./controls.js";
+export * from "./fields.js";
 export * from "./meter.js";
 export * from "./glow.js";
 export * from "./tile.js";

@@ -2,8 +2,11 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { pendingIndicator } from "./components.js";
 import { UNAVAILABLE_TEXT } from "./format.js";
 
-/** Fill of the icon disc while on: a light or switch, a metered plug, an open lock or gate. */
-export type DeviceTileTone = "on" | "power" | "alert";
+/**
+ * Fill of the icon disc while on: a light or switch, a metered plug, an open lock or gate, a
+ * heater. `GLOW_COLORS` holds the glow of each tone.
+ */
+export type DeviceTileTone = "on" | "power" | "alert" | "heat";
 
 export interface DeviceTileOptions {
   name: string;
@@ -164,6 +167,7 @@ export const tileStyles = css`
     background: var(--switch-lock-unlocked-color, #e53935);
     color: var(--status-icon-on-color, #ffffff);
   }
+  .family-device-disc.on[data-device-tone="heat"] { background: var(--status-heat-color, #ff7043); }
   .family-device-disc.unavailable {
     background: color-mix(in srgb, var(--family-error) 22%, transparent);
     color: var(--family-error);

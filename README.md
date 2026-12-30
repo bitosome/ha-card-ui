@@ -10,7 +10,7 @@ behavior; integrations continue to own physical actions, persistence and domain 
 Install the exact release tarball and commit the generated package lock:
 
 ```sh
-npm install --save-exact https://github.com/bitosome/ha-card-ui/releases/download/v1.14.0/bitosome-ha-card-ui-1.14.0.tgz
+npm install --save-exact https://github.com/bitosome/ha-card-ui/releases/download/v1.15.0/bitosome-ha-card-ui-1.15.0.tgz
 ```
 
 Lit 2 or 3 is a peer dependency. Import from `@bitosome/ha-card-ui` and bundle with
@@ -23,11 +23,12 @@ it never silently replaces code running in another card.
 
 Compose `designTokens`, `familyStyles`, `componentStyles`, `headerStyles`,
 `metricStyles`, `telemetryStyles`, `navigationStyles`, `dialogStyles`, `glowStyles`,
-`controlStyles`, `tileStyles` in Lit `static styles` (or use each `.cssText` in a vanilla panel).
+`controlStyles`, `fieldStyles`, `tileStyles` in Lit `static styles` (or use each `.cssText` in a vanilla panel).
 
 Templates: `actionPill`, `togglePill`, `levelMeter`, `stateChip`, `metricTile`, `notice`,
 `asyncState`, `disclosure`, `uiIcon`, `tileGlow`, `renderFamilyDialog`, `pendingIndicator`,
-`valueStepper`, `rangeControl`, `controlRow`, `deviceTile`. All templates remain in the consumer's
+`valueStepper`, `rangeControl`, `controlRow`, `segmentedControl`, `switchRow`,
+`navigationRow`, `deviceTile`. All templates remain in the consumer's
 shadow root. Values are escaped by Lit. Actions receive callbacks; no component
 calls a Home Assistant service itself. `showEntityMoreInfo` is a small native HA
 event adapter.
@@ -233,6 +234,58 @@ For cards that change a device value. All three are templates: the card owns bou
 
 Add `controlStyles` next to `componentStyles`.
 
+### Choices, switches, rows and fields (1.15.0)
+
+`segmentedControl`, `switchRow` and `navigationRow` ship in `controlStyles`; the form fields are classes in `fieldStyles`. The card owns the value, the command and its confirmation. All targets are at least 44px and follow the text direction.
+
+**`segmentedControl({ label, options, value, onChange, disabled, pending, className })`**: one choice out of a few.
+
+```ts
+controlRow({ label: "Nozzle in use", control: segmentedControl({
+  label: "Nozzle in use",
+  options: [{ value: "left", label: "Left" }, { value: "right", label: "Right", disabled: jammed, reason: "blocked" }],
+  value: activeNozzle,            // what the printer reports
+  pending: requestedNozzle,       // undefined, or the choice on its way
+  onChange: (side) => this.selectNozzle(side),
+}) })
+```
+
+- A radio group: Tab enters at the current choice, and arrow keys move **and choose**, as with native radio buttons. `onChange` runs only for another choice. Where a choice moves a device and has more than two options, keep it as a draft with a Set button or confirm it, because the arrows pass through every option.
+- `value` and the options may be strings or numbers. A `value` that is not an option selects nothing.
+- `pending`: pass the requested value to mark its segment while `value` stays what the device reports, or `true` to mark the current one. Input is ignored and focus stays.
+- An option with `disabled` and `reason` shows the reason under the control ("Right: blocked"; one line per reason) and reads it out. `warning` marks an option that still works with a dot, e.g. a source that is not updating.
+- Columns are equal. Labels use two lines before they are cut, and a column whose longest word does not fit takes room from the others.
+- Alone it fills its parent; in a `controlRow` it is as wide as its labels.
+- Hooks: `--family-segmented-radius` (the tile radius; `999px` for a pill next to a stepper) and `--family-segmented-ring`, the outline of the current choice. Space Hub's own picker is this control with `--family-segmented-ring: color-mix(in srgb, var(--primary-color) 28%, transparent)`.
+
+**`switchRow({ label, secondary, icon, checked, onChange, disabled, pending, surface, className })`**: a setting that is on or off. The whole row is the `role="switch"` and `onChange` receives the opposite of `checked`. `pending` turns the thumb into the busy marker without dropping focus. Put the reason for `disabled` in `secondary`, which stays readable. `surface: true` makes the row a tile of its own; by default it sits in one. Hooks: `--family-switch-width` (44px) and `--family-switch-height` (26px).
+
+**`navigationRow({ label, secondary, icon, tone, trailing, onClick, hasPopup, ariaLabel, disabled, surface, className })`**: opens a page of the card's dialog. It is a tile with a chevron and `aria-haspopup="dialog"`; `hasPopup: false` for a row that leads elsewhere, `surface: false` for a row inside a tile. `tone` tints the icon disc, `trailing` is a value or a small chart before the chevron. `onClick` gets the event, so focus returns to the row: `onClick: (event) => this.flow.open("details", event.currentTarget as HTMLElement)`.
+
+Both rows take `--family-row-disc-size` (36px) and `--family-row-icon-size` (20px). A card that renders strings (SmartEVSE) copies the markup:
+
+```html
+<button type="button" class="family-row family-switch-row family-surface" role="switch" aria-checked="true">
+  <span class="family-row-disc" data-tone="neutral"><ha-icon icon="mdi:timer-outline" aria-hidden="true"></ha-icon></span>
+  <span class="family-control-copy"><strong>Stop after a set time</strong><small>…</small></span>
+  <span class="family-switch" aria-hidden="true"></span>
+</button>
+```
+
+**Fields**: `.family-input` for text, number and search inputs and textareas, `.family-field` for a label above one, `.family-search` for the icon and the clear button, `.family-check` for a checkbox row. 16px text (no zoom on iOS) and the family focus ring.
+
+```ts
+html`<label class="family-field">Name<input class="family-input" type="text"><small>Shown on the tray.</small></label>
+<div class="family-search"><ha-icon .icon=${UI_ICONS.search} aria-hidden="true"></ha-icon>
+  <input class="family-input" type="search" placeholder="Search prints" aria-label="Search prints" @input=${search}></div>
+<label class="family-check"><input type="checkbox" .checked=${live(this.checked)} @change=${check}>
+  <span>I checked that the plate is empty</span></label>`;
+```
+
+Hooks: `--family-field-background`, `--family-field-border` and `--family-field-radius` (12px). Fields and segments are translucent: beside a glowing tile they belong in a `.family-surface`, like any other neighbour.
+
+**`GLOW_COLORS`** has Space Hub's glow colours as pairs for `buildGlow`: `on` (light or switch), `power`, `alert` and `heat` as in `deviceTile`, and `active` for work in progress (blue): `buildGlow(GLOW_COLORS.heat, "static", heating)`. They follow the theme's colour variables.
+
 ### Device tiles and state wording (1.13.0)
 
 The Space Hub 2.5 tile look. Since 1.14.0 its tokens are the family defaults in `designTokens` and `familyStyles`, so every card has the same faces and corners; `tileStyles` adds only the device tile. Compose it after them.
@@ -252,7 +305,7 @@ The Space Hub 2.5 tile look. Since 1.14.0 its tokens are the family defaults in 
 `deviceTile({ name, icon, on, tone, state, readings, pending, unavailable, controlUnavailable, className, style })` renders the **contents** of a tile: icon disc, name with state, and up to two readings.
 
 - The icon is always left of the name. By the tile's own width: above 210px the readings are on the right; to 210px they go under the state; to 135px (three across a phone) the disc is 28px and the text is centred in the space beside it; to 104px the disc is 24px.
-- `tone` is the fill while on: `on` (amber), `power` (green, metered plug), `alert` (red, an open lock or gate).
+- `tone` is the fill while on: `on` (amber), `power` (green, metered plug), `alert` (red, an open lock or gate), `heat` (orange, a heater; 1.15.0). `GLOW_COLORS[tone]` is the glow of the same colour.
 - Leave `state` out for a plain on/off (`isPlainOnOff`) and put `aria-pressed` on the button instead.
 - `unavailable` replaces icon and state with an alert and `Unavailable`. `controlUnavailable` keeps the known state and adds an alert icon.
 - Hooks through `style` or CSS: `--family-device-icon-size` (20px), `--family-device-name-size` (14px, 12px when narrow), `--family-device-name-weight` (600). `--tile-h` (60px) limits the disc.

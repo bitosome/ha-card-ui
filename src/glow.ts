@@ -5,6 +5,21 @@ export interface PulseColors {
   weak: string;
   strong: string;
 }
+const pair = (color: string, weak: number, strong: number): PulseColors => ({
+  weak: `color-mix(in srgb, ${color} ${weak}%, transparent)`,
+  strong: `color-mix(in srgb, ${color} ${strong}%, transparent)`,
+});
+/**
+ * Space Hub's glow colours, one pair per `deviceTile` tone, so a tile glows in the colour of its
+ * disc: `buildGlow(GLOW_COLORS.heat, "static", heating)`. `active` is for work in progress.
+ */
+export const GLOW_COLORS = {
+  on: pair("var(--switch-on-color, #ffc107)", 16, 30),
+  power: pair("var(--switch-smart-on-color, #00c853)", 16, 30),
+  alert: pair("var(--switch-lock-unlocked-color, #e53935)", 16, 30),
+  heat: pair("var(--status-heat-color, #ff7043)", 12, 26),
+  active: pair("var(--family-active, #42a5f5)", 12, 26),
+} satisfies Record<string, PulseColors>;
 export type GlowMode = "static" | "pulse" | "none";
 export interface GlowState {
   style: string;

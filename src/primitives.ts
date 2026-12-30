@@ -30,6 +30,7 @@ export const UI_ICONS = {
   check: "mdi:check",
   edit: "mdi:pencil-outline",
   undo: "mdi:undo",
+  search: "mdi:magnify",
 } as const;
 
 export function uiIcon(name: keyof typeof UI_ICONS): TemplateResult {

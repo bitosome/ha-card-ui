@@ -1,7 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { live } from "lit/directives/live.js";
-import { pendingIndicator } from "./components.js";
+import { pendingIndicator, type Tone } from "./components.js";
 import { UI_ICONS } from "./primitives.js";
 
 /**
@@ -166,6 +166,184 @@ export function controlRow(options: {
   </div>`;
 }
 
+export interface SegmentedOption<T extends string | number = string> {
+  value: T;
+  label: string;
+  disabled?: boolean;
+  /** Why it is disabled: shown under the control and read out with the option. */
+  reason?: string;
+  /** A fault that does not stop the choice, e.g. "not updating": a dot, named for a screen reader. */
+  warning?: string;
+}
+
+export interface SegmentedControlOptions<T extends string | number = string> {
+  /** What is chosen, e.g. "Level the bed". */
+  label: string;
+  options: readonly SegmentedOption<T>[];
+  /** The current choice. A value that is not an option selects nothing. */
+  value: T | null | undefined;
+  /** Runs only for another choice than the current one. */
+  onChange: (value: T) => unknown;
+  disabled?: boolean;
+  /**
+   * A command is on its way: input is ignored and focus stays. Pass the requested value to mark
+   * its segment while `value` still says what the device reports; `true` marks the current one.
+   */
+  pending?: boolean | T;
+  className?: string;
+}
+
+/**
+ * One choice out of a few, as a radio group: Tab enters at the current choice, and an arrow key
+ * moves the choice, as with native radio buttons.
+ */
+export function segmentedControl<T extends string | number>(
+  options: SegmentedControlOptions<T>,
+): TemplateResult {
+  const { value } = options;
+  const busy = options.pending !== undefined && options.pending !== false;
+  const marked = options.pending === true ? value : options.pending;
+  const enabled = options.options.filter((option) => !options.disabled && !option.disabled);
+  const tabStop = enabled.find((option) => option.value === value) ?? enabled[0];
+  const choose = (option: SegmentedOption<T>) => {
+    if (!busy && option.value !== value) options.onChange(option.value);
+  };
+  const onKeydown = (event: KeyboardEvent) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const group = event.currentTarget as HTMLElement;
+    const forward = getComputedStyle(group).direction === "rtl" ? "ArrowLeft" : "ArrowRight";
+    const step = ["ArrowDown", forward].includes(event.key)
+      ? 1
+      : ["ArrowUp", "ArrowLeft", "ArrowRight"].includes(event.key) ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    if (busy) return;
+    const buttons = [...group.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+    const next = (buttons.indexOf(event.target as HTMLButtonElement) + step + buttons.length) % buttons.length;
+    buttons[next].focus();
+    choose(enabled[next]);
+  };
+  const reasons = new Map<string, string[]>();
+  for (const { disabled, reason, label } of options.options)
+    if (disabled && reason) reasons.set(reason, [...(reasons.get(reason) || []), label]);
+  return html`<div
+    class="family-segmented ${options.className || ""}"
+    role="radiogroup"
+    aria-label=${options.label}
+    aria-busy=${busy ? "true" : "false"}
+    aria-disabled=${options.disabled || busy ? "true" : "false"}
+    @keydown=${onKeydown}
+  >
+    <div class="family-segmented-track">
+      ${options.options.map((option) => {
+        const note = option.disabled ? option.reason : option.warning;
+        const name = note ? `${option.label}, ${note}` : option.label;
+        return html`<button
+          type="button"
+          class="family-segment"
+          role="radio"
+          aria-checked=${option.value === value ? "true" : "false"}
+          aria-label=${name}
+          title=${name}
+          tabindex=${option === tabStop ? "0" : "-1"}
+          ?disabled=${!!options.disabled || !!option.disabled}
+          @click=${() => choose(option)}
+        >
+          <span class="family-segment-label">${option.label}</span>${busy && option.value === marked
+            ? pendingIndicator()
+            : !option.disabled && option.warning
+              ? html`<span class="family-segment-warning" aria-hidden="true"></span>`
+              : nothing}
+        </button>`;
+      })}
+    </div>
+    ${[...reasons].map(
+      ([reason, labels]) =>
+        html`<small class="family-segmented-reason" aria-hidden="true">${labels.join(", ")}: ${reason}</small>`,
+    )}
+  </div>`;
+}
+
+const rowDisc = (icon?: string, tone: Tone = "neutral") =>
+  icon
+    ? html`<span class="family-row-disc" data-tone=${tone}><ha-icon .icon=${icon} aria-hidden="true"></ha-icon></span>`
+    : nothing;
+const rowCopy = (label: string, secondary: unknown) => html`<span class="family-control-copy"
+  ><strong>${label}</strong>${secondary ? html`<small>${secondary}</small>` : nothing}</span
+>`;
+
+export interface SwitchRowOptions {
+  label: string;
+  /** Second line, e.g. what it does or why it is disabled. It stays readable while disabled. */
+  secondary?: unknown;
+  icon?: string;
+  /** What is set now; `onChange` receives the opposite. */
+  checked: boolean;
+  onChange: (checked: boolean) => unknown;
+  disabled?: boolean;
+  /** The command is on its way: the thumb shows it, input is ignored and focus stays. */
+  pending?: boolean;
+  /** A tile of its own instead of a row inside one. Default false. */
+  surface?: boolean;
+  className?: string;
+}
+
+/** A setting that is on or off. The whole row is the switch. */
+export function switchRow(options: SwitchRowOptions): TemplateResult {
+  return html`<button
+    type="button"
+    class="family-row family-switch-row ${options.surface ? "family-surface" : ""} ${options.className || ""}"
+    role="switch"
+    aria-checked=${options.checked ? "true" : "false"}
+    aria-busy=${options.pending ? "true" : "false"}
+    aria-disabled=${options.disabled || options.pending ? "true" : "false"}
+    ?disabled=${!!options.disabled}
+    @click=${() => {
+      if (!options.pending) options.onChange(!options.checked);
+    }}
+  >
+    ${rowDisc(options.icon)}${rowCopy(options.label, options.secondary)}<span class="family-switch" aria-hidden="true"
+      >${options.pending ? pendingIndicator() : nothing}</span
+    >
+  </button>`;
+}
+
+export interface NavigationRowOptions {
+  label: string;
+  secondary?: unknown;
+  icon?: string;
+  /** Tints the icon disc, e.g. `warning` for a reminder. */
+  tone?: Tone;
+  /** Before the chevron, e.g. a value or a small chart. */
+  trailing?: unknown;
+  /** Pass `event.currentTarget` to `flow.open`, so closing returns focus to the row. */
+  onClick: (event: MouseEvent) => unknown;
+  /** The row opens a dialog, and says so. `false` for a row that leads elsewhere. */
+  hasPopup?: "dialog" | false;
+  /** Accessible name when the visible text lacks context. */
+  ariaLabel?: string;
+  disabled?: boolean;
+  /** A tile of its own. Default true; `false` for a row inside a tile. */
+  surface?: boolean;
+  className?: string;
+}
+
+/** Opens a page of the card's dialog: what it is, a line about it, and a chevron. */
+export function navigationRow(options: NavigationRowOptions): TemplateResult {
+  return html`<button
+    type="button"
+    class="family-row family-navigation-row ${options.surface === false ? "" : "family-surface"} ${options.className || ""}"
+    aria-label=${ifDefined(options.ariaLabel)}
+    aria-haspopup=${ifDefined(options.hasPopup === false ? undefined : "dialog")}
+    ?disabled=${!!options.disabled}
+    @click=${options.onClick}
+  >
+    ${rowDisc(options.icon, options.tone)}${rowCopy(options.label, options.secondary)}${options.trailing
+      ? html`<span class="family-row-trailing">${options.trailing}</span>`
+      : nothing}<ha-icon class="family-row-next" .icon=${UI_ICONS.next} aria-hidden="true"></ha-icon>
+  </button>`;
+}
+
 export const controlStyles = css`
   .family-stepper {
     display: inline-flex;
@@ -299,5 +477,227 @@ export const controlStyles = css`
     align-items: center;
     gap: 8px;
     margin-inline-start: auto;
+  }
+
+  .family-segmented {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  /* Equal columns. One whose longest word does not fit takes what it needs from the others, and
+     only a row of words that cannot fit at all scrolls. */
+  .family-segmented-track {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(min-content, 1fr);
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 4px;
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 3px;
+    border-radius: var(--family-segmented-radius, var(--tile-border-radius, 12px));
+    background: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
+  }
+  .family-segment {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: calc(var(--family-segmented-radius, var(--tile-border-radius, 12px)) - 3px);
+    color: var(--secondary-text-color);
+    background: transparent;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .family-segment[aria-checked="true"] {
+    color: var(--primary-text-color);
+    background: color-mix(in srgb, var(--primary-color) 24%, transparent);
+    box-shadow: inset 0 0 0 1px var(--family-segmented-ring, var(--family-accent-text));
+    /* Forced colours drop the tint and the ring. */
+    outline: 1px solid transparent;
+    outline-offset: -1px;
+  }
+  .family-segmented[aria-busy="true"] .family-segment {
+    cursor: progress;
+  }
+  .family-segment:disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+  /* A narrow segment wraps its label onto a second line before it is cut; the title has it all. */
+  .family-segment-label {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    min-width: 0;
+    overflow: hidden;
+  }
+  /* In the corner, so neither takes width from the label. */
+  .family-segment-warning,
+  .family-segment .family-pending-indicator {
+    position: absolute;
+    top: 4px;
+    inset-inline-end: 4px;
+  }
+  .family-segment-warning {
+    top: 6px;
+    inset-inline-end: 6px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--family-warning);
+  }
+  .family-segment .family-pending-indicator {
+    width: 10px;
+    height: 10px;
+  }
+  .family-segmented-reason {
+    color: var(--secondary-text-color);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .family-segment:focus-visible {
+    outline: 3px solid var(--primary-color);
+    outline-offset: -3px;
+  }
+
+  .family-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    color: var(--primary-text-color);
+    background: transparent;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .family-row.family-surface {
+    min-height: 48px;
+    padding: 10px 12px;
+    border-radius: var(--tile-border-radius, 12px);
+    background: var(--family-tile);
+  }
+  .family-row:focus-visible {
+    outline: 3px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+  .family-row[aria-busy="true"] {
+    cursor: progress;
+  }
+  /* Only the contents fade, also where the card dims its disabled buttons: a see-through tile
+     would show a neighbour's glow, and the second line may say why the row is disabled. */
+  .family-row:disabled {
+    cursor: default;
+    opacity: 1;
+  }
+  .family-row:disabled > :not(.family-control-copy),
+  .family-row:disabled strong {
+    opacity: 0.45;
+  }
+  .family-row-disc {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--family-row-disc-size, 36px);
+    height: var(--family-row-disc-size, 36px);
+    border-radius: 50%;
+    color: var(--secondary-text-color);
+    background: var(--disc-rest);
+  }
+  .family-row-disc:not([data-tone="neutral"]) {
+    color: var(--family-tone);
+    background: color-mix(in srgb, var(--family-tone) 16%, transparent);
+  }
+  .family-row-disc ha-icon,
+  .family-row-next {
+    display: flex;
+    flex: none;
+    width: var(--family-row-icon-size, 20px);
+    height: var(--family-row-icon-size, 20px);
+    --mdc-icon-size: var(--family-row-icon-size, 20px);
+  }
+  .family-row-trailing {
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+  .family-row-next {
+    color: var(--secondary-text-color);
+    /* Home Assistant sets -1 for right-to-left languages. */
+    transform: scaleX(var(--scale-direction, 1));
+  }
+
+  .family-switch {
+    --switch-w: var(--family-switch-width, 44px);
+    --switch-h: var(--family-switch-height, 26px);
+    --thumb: calc(var(--switch-h) - 6px);
+    position: relative;
+    flex: none;
+    width: var(--switch-w);
+    height: var(--switch-h);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--secondary-text-color) 34%, transparent);
+    transition: background-color 0.15s ease;
+    forced-color-adjust: none;
+  }
+  .family-switch::before,
+  .family-switch .family-pending-indicator {
+    position: absolute;
+    top: 3px;
+    inset-inline-start: 3px;
+    width: var(--thumb);
+    height: var(--thumb);
+  }
+  .family-switch::before {
+    content: "";
+    border-radius: 50%;
+    background: var(--text-primary-color, #fff);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+    transition: inset-inline-start 0.15s ease;
+  }
+  .family-switch .family-pending-indicator {
+    color: var(--primary-color);
+  }
+  [aria-checked="true"] > .family-switch {
+    background: var(--primary-color);
+  }
+  [aria-checked="true"] > .family-switch::before,
+  [aria-checked="true"] > .family-switch .family-pending-indicator {
+    inset-inline-start: calc(var(--switch-w) - var(--thumb) - 3px);
+  }
+
+  @media (hover: hover) {
+    .family-segment:not(:disabled):not([aria-checked="true"]):hover {
+      background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .family-switch,
+    .family-switch::before {
+      transition: none;
+    }
   }
 `;
