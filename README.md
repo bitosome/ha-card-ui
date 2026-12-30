@@ -10,7 +10,7 @@ behavior; integrations continue to own physical actions, persistence and domain 
 Install the exact release tarball and commit the generated package lock:
 
 ```sh
-npm install --save-exact https://github.com/bitosome/ha-card-ui/releases/download/v1.12.0/bitosome-ha-card-ui-1.12.0.tgz
+npm install --save-exact https://github.com/bitosome/ha-card-ui/releases/download/v1.13.0/bitosome-ha-card-ui-1.13.0.tgz
 ```
 
 Lit 2 or 3 is a peer dependency. Import from `@bitosome/ha-card-ui` and bundle with
@@ -23,11 +23,11 @@ it never silently replaces code running in another card.
 
 Compose `designTokens`, `familyStyles`, `componentStyles`, `headerStyles`,
 `metricStyles`, `telemetryStyles`, `navigationStyles`, `dialogStyles`, `glowStyles`,
-`controlStyles` in Lit `static styles` (or use each `.cssText` in a vanilla panel).
+`controlStyles`, `tileStyles` in Lit `static styles` (or use each `.cssText` in a vanilla panel).
 
 Templates: `actionPill`, `togglePill`, `levelMeter`, `stateChip`, `metricTile`, `notice`,
 `asyncState`, `disclosure`, `uiIcon`, `tileGlow`, `renderFamilyDialog`, `pendingIndicator`,
-`valueStepper`, `rangeControl`, `controlRow`. All templates remain in the consumer's
+`valueStepper`, `rangeControl`, `controlRow`, `deviceTile`. All templates remain in the consumer's
 shadow root. Values are escaped by Lit. Actions receive callbacks; no component
 calls a Home Assistant service itself. `showEntityMoreInfo` is a small native HA
 event adapter.
@@ -232,6 +232,49 @@ For cards that change a device value. All three are templates: the card owns bou
 - `controlRow({ label, secondary, icon, control })`: name and reading at the start, control at the end; wraps on narrow cards.
 
 Add `controlStyles` next to `componentStyles`.
+
+### Device tiles and state wording (1.13.0)
+
+The Space Hub 2.5 tile look. Compose `tileStyles` after `designTokens` and `familyStyles`, because it replaces their tile radius. A card that does not compose it is unchanged.
+
+| Token | Use |
+| --- | --- |
+| `--tile-border-radius` | Capped at 16px: rounder than a chip, tighter than the card |
+| `--tile-face`, `--tile-face-active` | Opaque face of a tile at rest and while on. Opaque so a glow shows around a tile, never through it |
+| `--disc-rest` | Icon disc and status chip at rest |
+| `--icon-on-fill` | Dark icon on the amber, green and blue fills, in every theme. White stays on the red fill |
+
+`--family-tile` (metric tiles, weather) keeps its lighter surface. A card that wants its metrics to match its tiles sets `--family-tile: var(--tile-face)`.
+
+`deviceTile({ name, icon, on, tone, state, readings, pending, unavailable, controlUnavailable, className, style })` renders the **contents** of a tile: icon disc, name with state, and up to two readings.
+
+- The icon is always left of the name. By the tile's own width: above 210px the readings are on the right; to 210px they go under the state; to 135px (three across a phone) the disc is 28px and the text is centred in the space beside it; to 104px the disc is 24px.
+- `tone` is the fill while on: `on` (amber), `power` (green, metered plug), `alert` (red, an open lock or gate).
+- Leave `state` out for a plain on/off (`isPlainOnOff`) and put `aria-pressed` on the button instead.
+- `unavailable` replaces icon and state with an alert and `Unavailable`. `controlUnavailable` keeps the known state and adds an alert icon.
+- Hooks through `style` or CSS: `--family-device-icon-size` (20px), `--family-device-name-size` (14px, 12px when narrow), `--family-device-name-weight` (600). `--tile-h` (60px) limits the disc.
+
+The card owns the button around it, the glow and the command. `.family-device-face` gives a plain `<button>` the tile face, height, corners and focus ring. The tile takes its layout from its own width, so its wrapper needs a definite one (a grid or block, not a shrink-to-fit parent):
+
+```ts
+html`<div class="family-tile-wrap">
+  ${tileGlow(glow)}
+  <button type="button" class=${`family-device-face${on ? " on" : ""}`} aria-pressed=${isPlainOnOff(hass, id) ? String(on) : nothing}
+    aria-busy=${String(pending)} @click=${toggle}>
+    ${deviceTile({ name, icon, on, pending, unavailable: isEntityUnavailable(hass, id),
+      state: isPlainOnOff(hass, id) ? undefined : entityStateText(hass, id) })}
+  </button>
+</div>`;
+```
+
+Never put a container query on `.family-tile-wrap`: a container is a stacking context in Safari and lifts the glow over the next tile. `deviceTile` carries its own container inside the face. It is a Lit template only; add a markup version next to `levelMeterMarkup` when a string-rendering card (SmartEVSE, Budget) needs it.
+
+State wording, for any card:
+
+- `entityStateText(hass, id)`: Home Assistant's own translation, else `humanizeState`; `Unavailable` for a missing entity; empty for buttons, scenes and timestamps.
+- `isPlainOnOff(hass, id)`: true for a plain on/off. A binary sensor with a device class is not plain, because its `on` means Open or Detected.
+- `isEntityUnavailable(hass, id)`: missing entity or unavailable state; a button, scene or event that was never used is fine. A literal `none` state counts as unavailable.
+- `humanizeState("mop_only")`: `Mop only`.
 
 ### Media overlay controls (1.6.0)
 

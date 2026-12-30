@@ -5,6 +5,8 @@ export * from "./components.js";
 export * from "./controls.js";
 export * from "./meter.js";
 export * from "./glow.js";
+export * from "./tile.js";
+export * from "./entity-state.js";
 export * from "./media.js";
 export * from "./media-controls.js";
 export * from "./format.js";

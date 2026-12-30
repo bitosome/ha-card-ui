@@ -5,7 +5,7 @@
     {
       "checkout": "space-hub-card-editor-navigation",
       "repository": "bitosome/space-hub-card",
-      "interaction": "Tiles, weather forecast chart and native HA more-info; canonical activation glow"
+      "interaction": "Tiles, weather forecast chart and native HA more-info; canonical activation glow and device tile"
     },
     {
       "checkout": "real-electricity-price-card",
