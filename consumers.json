@@ -55,7 +55,7 @@
     {
       "checkout": "3d-printer-card",
       "repository": "bitosome/3d-printer-card",
-      "interaction": "Read-only printer status, AMS, camera, power chart and shared history/details/preview modal flows"
+      "interaction": "Printer status and confirmed printer commands, AMS, camera, power chart and shared control/history/details/preview modal flows"
     },
     {
       "checkout": "budget-manager",

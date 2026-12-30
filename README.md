@@ -10,7 +10,7 @@ behavior; integrations continue to own physical actions, persistence and domain 
 Install the exact release tarball and commit the generated package lock:
 
 ```sh
-npm install --save-exact https://github.com/bitosome/ha-card-ui/releases/download/v1.11.0/bitosome-ha-card-ui-1.11.0.tgz
+npm install --save-exact https://github.com/bitosome/ha-card-ui/releases/download/v1.12.0/bitosome-ha-card-ui-1.12.0.tgz
 ```
 
 Lit 2 or 3 is a peer dependency. Import from `@bitosome/ha-card-ui` and bundle with
@@ -22,11 +22,12 @@ it never silently replaces code running in another card.
 ## Shared components
 
 Compose `designTokens`, `familyStyles`, `componentStyles`, `headerStyles`,
-`metricStyles`, `telemetryStyles`, `navigationStyles`, `dialogStyles`, `glowStyles`
-in Lit `static styles` (or use each `.cssText` in a vanilla panel).
+`metricStyles`, `telemetryStyles`, `navigationStyles`, `dialogStyles`, `glowStyles`,
+`controlStyles` in Lit `static styles` (or use each `.cssText` in a vanilla panel).
 
 Templates: `actionPill`, `togglePill`, `levelMeter`, `stateChip`, `metricTile`, `notice`,
-`asyncState`, `disclosure`, `uiIcon`, `tileGlow`, `renderFamilyDialog`, `pendingIndicator`. All templates remain in the consumer's
+`asyncState`, `disclosure`, `uiIcon`, `tileGlow`, `renderFamilyDialog`, `pendingIndicator`,
+`valueStepper`, `rangeControl`, `controlRow`. All templates remain in the consumer's
 shadow root. Values are escaped by Lit. Actions receive callbacks; no component
 calls a Home Assistant service itself. `showEntityMoreInfo` is a small native HA
 event adapter.
@@ -221,6 +222,16 @@ Every `data-tone` resolves through one chain defined in `familyStyles`: `--famil
 ### Level meters (1.5.0)
 
 `levelMeter({value, label, valueText, tone, target, className})` is the one 0–100 % bar for battery charge, fan speed and similar levels, so every card shows the same 6px track, colours and target marker. It is a `role="meter"` with an accessible name; a missing value draws an empty track announced as Unavailable. The fill uses `tone` (default `accent`, the primary colour). `batteryTone(percent)` returns the shared vehicle battery bands: 60 % and above `success`, 20–59 % `warning`, below 20 % `error`. Cards that render HTML strings use `levelMeterMarkup()`, which escapes its text. The styles ship in `componentStyles`; the card sets only spacing through `className`.
+
+### Setting controls (1.12.0)
+
+For cards that change a device value. All three are templates: the card owns bounds, validation, commands, readback and confirmation.
+
+- `valueStepper({ label, value, unit, onStep, canDecrease, canIncrease, disabled, pending, field })`: minus, value, plus in one pill with 44px buttons. `label` names the group and both buttons. `field: { value, min, max, step, onInput, onChange }` replaces the read-only value with a number field; entries are clamped on change, and an empty or invalid entry restores the current value instead of reporting zero. `onInput` reports unclamped typing for a local draft. A render with an unchanged value keeps what is being typed.
+- `rangeControl({ label, value, min, max, step, valueText, disabled, pending, onInput, onChange })`: labelled slider. `onInput` runs while dragging and is for a local draft only; `onChange` runs once per gesture, so send the command there. While `pending` it ignores input but keeps keyboard focus.
+- `controlRow({ label, secondary, icon, control })`: name and reading at the start, control at the end; wraps on narrow cards.
+
+Add `controlStyles` next to `componentStyles`.
 
 ### Media overlay controls (1.6.0)
 
