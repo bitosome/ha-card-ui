@@ -10,7 +10,7 @@ behavior; integrations continue to own physical actions, persistence and domain 
 Install the exact release tarball and commit the generated package lock:
 
 ```sh
-npm install --save-exact https://github.com/bitosome/ha-card-ui/releases/download/v1.15.0/bitosome-ha-card-ui-1.15.0.tgz
+npm install --save-exact https://github.com/bitosome/ha-card-ui/releases/download/v2.0.0/bitosome-ha-card-ui-2.0.0.tgz
 ```
 
 Lit 2 or 3 is a peer dependency. Import from `@bitosome/ha-card-ui` and bundle with
@@ -22,16 +22,63 @@ it never silently replaces code running in another card.
 ## Shared components
 
 Compose `designTokens`, `familyStyles`, `componentStyles`, `headerStyles`,
-`metricStyles`, `telemetryStyles`, `navigationStyles`, `dialogStyles`, `glowStyles`,
-`controlStyles`, `fieldStyles`, `tileStyles` in Lit `static styles` (or use each `.cssText` in a vanilla panel).
+`telemetryStyles`, `dialogStyles`, `glowStyles`, `controlStyles`, `fieldStyles`,
+`tileStyles` in Lit `static styles` (or use each `.cssText` in a vanilla panel).
 
-Templates: `actionPill`, `togglePill`, `levelMeter`, `stateChip`, `metricTile`, `notice`,
-`asyncState`, `disclosure`, `uiIcon`, `tileGlow`, `renderFamilyDialog`, `pendingIndicator`,
-`valueStepper`, `rangeControl`, `controlRow`, `segmentedControl`, `switchRow`,
-`navigationRow`, `deviceTile`. All templates remain in the consumer's
+Templates: `metricTile`, `navigationTiles`, `deviceTile`, `telemetry`, `actionPill`,
+`togglePill`, `levelMeter`, `stateChip`, `notice`, `asyncState`, `disclosure`, `uiIcon`,
+`tileGlow`, `renderFamilyDialog`, `pendingIndicator`, `valueStepper`, `rangeControl`,
+`controlRow`, `segmentedControl`, `switchRow`, `navigationRow`. All templates remain in the consumer's
 shadow root. Values are escaped by Lit. Actions receive callbacks; no component
 calls a Home Assistant service itself. `showEntityMoreInfo` is a small native HA
 event adapter.
+
+## One tile, one grid (2.0.0)
+
+A reading, a switch, an action and a link to a page look alike in every card: the icon in a round disc on the
+left, the name and the value beside it. They stand in one grid, so their edges line up from the top of the card to the bottom.
+
+```ts
+html`<div class="family-tile-grid">
+  ${metricTile({ label: "Supply air", value: "19.4", unit: "°C", icon: "mdi:arrow-right-bold", onClick: showHistory })}
+  ${metricTile({ label: "CO₂", value: "861", unit: "ppm", icon: "mdi:molecule-co2", tone: "success", status: "Good" })}
+  <div class="family-tile-wrap">${tileGlow(buildGlow(GLOW_COLORS.heat, "static", heating))}
+    ${metricTile({ label: "Bed", value: "58", unit: "°C", icon: "mdi:radiator", note: "of 60 °C", on: heating, activeTone: "heat", hasPopup: "dialog", onClick: openControl })}
+  </div>
+</div>
+${navigationTiles({ label: "Printer sections", items: [
+  { id: "control", label: "Control", icon: "mdi:tune", onClick: (event) => this.flow.open("control", event.currentTarget as HTMLElement) },
+] })}`;
+```
+
+- **`.family-tile-grid`** puts three tiles in a row. What is left over shares rows in halves (4 is 2 + 2, 5 is 3 + 2, 7 is 3 + 2 + 2), and a single tile is full width. Give it only small tiles as direct children, and put neighbouring small groups into one grid. Full width is for the main thing on the card, notices, list items and `navigationRow`.
+- **`metricTile({ label, shortLabel, value, unit, icon, available, note, tone, status, on, activeTone, onClick, hasPopup, ariaLabel, className })`** is a complete tile: a button with `onClick`, otherwise a plain box. The label is small and the value stands out. `tone` tints the disc of a reading that is good or bad, and `status` says the same in words. `on` fills the disc with `activeTone`, for something that works now. `note` is a line under the value. `shortLabel` shows on tiles up to 135px. `available: false` shows Unavailable and never a last known value.
+- **`navigationTiles({ label, items: [{ id, label, icon, onClick, secondary, hasPopup, pending, disabled }] })`** is the card's pages and short actions in a grid of their own. `id` becomes `data-nav`. `hasPopup: false` for an action that opens nothing.
+- **`telemetry({ label, items: [{ label, value, icon, on, missing, onClick, ariaLabel }], columns })`** is for small readings inside a larger tile, like the weather tile in Space Hub: a bare icon left of the label and value, on a faint face.
+- The icon is never above the text or on the right. On the right there may be a switch, a stepper, a number, or the chevron of a row.
+- **Header**: `.family-brand` is Space Hub's room disc (56px, glyph 36px). `.family-brand.on` lights it while the device works; `--family-brand-fill` is its colour (default `--family-active`). Put a `stateChip` next to the title.
+- `disclosure({ icon })` and `controlRow({ icon, tone })` draw their icon in the row disc (`controlStyles`).
+
+**Removed in 2.0.0**, so a card changes its code when it moves from 1.x:
+
+| Gone | Use instead |
+| --- | --- |
+| `metricStyles`, `.family-metrics`, `.family-metric*` | `tileStyles`, `.family-tile-grid`, `metricTile` |
+| `navigationStyles`, the look of `.family-navigation` | `navigationTiles` |
+| `--family-metric-*` | `--family-device-value-size`, `--tile-h` |
+
+`metricTile` keeps its name; its icon is now in a disc on the left, and it needs `tileStyles`. A string-rendering card (SmartEVSE) writes the same markup:
+
+```html
+<nav class="family-navigation family-tile-grid" aria-label="Charger sections">
+  <button type="button" class="family-device-face" aria-haspopup="dialog">
+    <div class="family-device-tile"><div class="family-device-layout">
+      <span class="family-device-disc" data-device-tone="on"><ha-icon icon="mdi:history" aria-hidden="true"></ha-icon></span>
+      <span class="family-device-text"><span class="family-device-name">History</span></span>
+    </div></div>
+  </button>
+</nav>
+```
 
 ## Navigation and edits
 
@@ -230,11 +277,11 @@ For cards that change a device value. All three are templates: the card owns bou
 
 - `valueStepper({ label, value, unit, onStep, canDecrease, canIncrease, disabled, pending, field })`: minus, value, plus in one pill with 44px buttons. `label` names the group and both buttons. `field: { value, min, max, step, onInput, onChange }` replaces the read-only value with a number field; entries are clamped on change, and an empty or invalid entry restores the current value instead of reporting zero. `onInput` reports unclamped typing for a local draft. A render with an unchanged value keeps what is being typed.
 - `rangeControl({ label, value, min, max, step, valueText, disabled, pending, onInput, onChange })`: labelled slider. `onInput` runs while dragging and is for a local draft only; `onChange` runs once per gesture, so send the command there. While `pending` it ignores input but keeps keyboard focus.
-- `controlRow({ label, secondary, icon, control })`: name and reading at the start, control at the end; wraps on narrow cards.
+- `controlRow({ label, secondary, icon, tone, control })`: icon disc, name and reading at the start, control at the end; wraps on narrow cards.
 
 Add `controlStyles` next to `componentStyles`.
 
-### Choices, switches, rows and fields (1.15.0)
+### Choices, switches, rows and fields (2.0.0)
 
 `segmentedControl`, `switchRow` and `navigationRow` ship in `controlStyles`; the form fields are classes in `fieldStyles`. The card owns the value, the command and its confirmation. All targets are at least 44px and follow the text direction.
 
@@ -300,12 +347,13 @@ The Space Hub 2.5 tile look. Since 1.14.0 its tokens are the family defaults in 
 | `--disc-rest` | Icon disc and status chip at rest |
 | `--icon-on-fill` | Dark icon on the amber, green and blue fills, in every theme. White stays on the red fill |
 
-`--family-tile` (metric tiles, telemetry, navigation, chart panels) is the same face. Tiles are flat: `--tile-shadow-default` and `--tile-shadow-hover` are `none`, and only a glow surrounds a tile. Tinted chips are translucent, so they read the same on the card and on a tile. Adopting 1.14.0 therefore restyles a card without a code change; compare it before and after.
+`--family-tile` (chart panels, surfaces) is the same face. Tiles are flat: `--tile-shadow-default` and `--tile-shadow-hover` are `none`, and only a glow surrounds a tile. Tinted chips are translucent, so they read the same on the card and on a tile. Adopting 1.14.0 therefore restyles a card without a code change; compare it before and after.
 
-`deviceTile({ name, icon, on, tone, state, readings, pending, unavailable, controlUnavailable, className, style })` renders the **contents** of a tile: icon disc, name with state, and up to two readings.
+`deviceTile({ name, shortName, icon, on, tone, state, value, unit, status, body, readings, pending, unavailable, controlUnavailable, className, style })` renders the **contents** of a tile: icon disc, name with state, and up to two readings. `metricTile` and `navigationTiles` are made of it.
 
 - The icon is always left of the name. By the tile's own width: above 210px the readings are on the right; to 210px they go under the state; to 135px (three across a phone) the disc is 28px and the text is centred in the space beside it; to 104px the disc is 24px.
-- `tone` is the fill while on: `on` (amber), `power` (green, metered plug), `alert` (red, an open lock or gate), `heat` (orange, a heater; 1.15.0). `GLOW_COLORS[tone]` is the glow of the same colour.
+- `tone` is the fill while on: `on` (amber), `power` (green, metered plug), `alert` (red, an open lock or gate), `heat` (orange, a heater), `active` (blue, work in progress; both 2.0.0). `GLOW_COLORS[tone]` is the glow of the same colour.
+- `body` is the card's own line under the name, such as a row of colour dots. `value` and `unit` make the tile a reading, and `status` tints the disc at rest (2.0.0).
 - Leave `state` out for a plain on/off (`isPlainOnOff`) and put `aria-pressed` on the button instead.
 - `unavailable` replaces icon and state with an alert and `Unavailable`. `controlUnavailable` keeps the known state and adds an alert icon.
 - Hooks through `style` or CSS: `--family-device-icon-size` (20px), `--family-device-name-size` (14px, 12px when narrow), `--family-device-name-weight` (600). `--tile-h` (60px) limits the disc.

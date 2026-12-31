@@ -6,12 +6,17 @@ for (const key of ["window", "document", "Document", "HTMLElement", "Element", "
   Object.defineProperty(globalThis, key, { value: window[key], configurable: true });
 }
 const { render } = await import("lit");
-const { deviceTile, tileStyles, buildGlow, GLOW_COLORS, familyStyles, DESIGN_TOKENS_CSS, entityStateText, humanizeState, isEntityUnavailable, isPlainOnOff } = await import("../dist/index.js");
+const { deviceTile, metricTile, navigationTiles, telemetry, disclosure, headerStyles, telemetryStyles, tileStyles, buildGlow, GLOW_COLORS, familyStyles, DESIGN_TOKENS_CSS, entityStateText, humanizeState, isEntityUnavailable, isPlainOnOff } = await import("../dist/index.js");
 
 const mount = (options) => {
   const container = document.createElement("div");
   render(deviceTile(options), container);
   return container.querySelector(".family-device-tile");
+};
+const draw = (template) => {
+  const container = document.createElement("div");
+  render(template, container);
+  return container;
 };
 const text = (node) => node && node.textContent.replace(/\s+/g, " ").trim();
 const css = tileStyles.cssText;
@@ -39,9 +44,9 @@ test("state, tone, hooks and at most two readings", () => {
 
 test("every tone has its own fill and a glow of the same colour", () => {
   assert.equal(mount({ name: "Bed", icon: "mdi:radiator", on: true, tone: "heat" }).querySelector(".family-device-disc.on").dataset.deviceTone, "heat");
-  const fills = { on: "--switch-on-color", power: "--switch-smart-on-color", alert: "--switch-lock-unlocked-color", heat: "--status-heat-color" };
+  const fills = { on: "--switch-on-color", power: "--switch-smart-on-color", alert: "--switch-lock-unlocked-color", heat: "--status-heat-color", active: "--family-active" };
   for (const [tone, colour] of Object.entries(fills)) {
-    assert.match(rules, new RegExp(`\\.family-device-disc\\.on${tone === "on" ? "" : `\\[data-device-tone="${tone}"\\]`} \\{\\s*background: var\\(${colour},`));
+    assert.match(rules, new RegExp(`\\.family-device-disc\\.on${tone === "on" ? "" : `\\[data-device-tone="${tone}"\\]`} \\{\\s*background: var\\(${colour}[,)]`));
     assert.match(GLOW_COLORS[tone].weak, new RegExp(`var\\(${colour},`));
     assert.match(GLOW_COLORS[tone].strong, new RegExp(`var\\(${colour},`));
   }
@@ -120,4 +125,106 @@ test("entity states in words", () => {
   assert.equal(isEntityUnavailable(hass, "sensor.missing"), true);
   assert.equal(isEntityUnavailable(undefined, "sensor.missing"), false);
   assert.equal(humanizeState(null), "");
+});
+
+test("tiles stand three to a row, leftovers in halves, and only a single tile is wide", () => {
+  const spans = [...rules.matchAll(/((?:\.family-tile-grid > [^,{]+,?\s*)+)\{([^}]*)\}/g)].flatMap(([, selectors, body]) => {
+    const span = /grid-column: (?:span (\d)|(1 \/ -1))/.exec(body);
+    return selectors.split(",").map((selector) => ({ selector: selector.replace(".family-tile-grid > ", "").trim(), span: span[2] ? 6 : Number(span[1]) }));
+  });
+  const rows = (count) => {
+    const grid = document.createElement("div");
+    for (let i = 0; i < count; i++) grid.append(document.createElement("button"));
+    const out = [[]];
+    for (const tile of grid.children) {
+      const { span } = spans.filter(({ selector }) => tile.matches(selector)).at(-1);
+      if (out.at(-1).reduce((sum, item) => sum + item, 0) + span > 6) out.push([]);
+      out.at(-1).push(span);
+    }
+    return out.map((row) => row.join("+")).join(" ");
+  };
+  assert.equal(rows(1), "6");
+  assert.equal(rows(2), "3+3");
+  assert.equal(rows(3), "2+2+2");
+  assert.equal(rows(4), "3+3 3+3");
+  assert.equal(rows(5), "2+2+2 3+3");
+  assert.equal(rows(6), "2+2+2 2+2+2");
+  assert.equal(rows(7), "2+2+2 3+3 3+3");
+  assert.equal(rows(10), "2+2+2 2+2+2 3+3 3+3");
+  assert.match(rules, /\.family-tile-grid \{[^}]*repeat\(6, minmax\(0, 1fr\)\);\s*gap: var\(--tile-gap, 8px\)/);
+});
+
+test("a reading is the same tile with its value standing out", () => {
+  let opened = 0;
+  const button = draw(metricTile({
+    label: "Left nozzle", shortLabel: "Nozzle L", icon: "mdi:printer-3d-nozzle", value: "218", unit: "°C", note: "of 220 °C",
+    on: true, activeTone: "heat", ariaLabel: "Left nozzle: 218 °C, target 220 °C. Open control", hasPopup: "dialog", onClick: () => opened++,
+  })).querySelector("button.family-device-face.on");
+  assert.ok(button.querySelector(".family-device-tile.reading .family-device-disc.on[data-device-tone=heat]"));
+  assert.equal(text(button.querySelector(".family-device-value")), "218°C");
+  assert.equal(text(button.querySelector(".family-device-state")), "of 220 °C");
+  assert.equal(button.getAttribute("aria-haspopup"), "dialog");
+  assert.equal(button.getAttribute("aria-label"), "Left nozzle: 218 °C, target 220 °C. Open control");
+  assert.equal(button.querySelector(".short").getAttribute("aria-hidden"), "true", "one name for a screen reader");
+  button.click();
+  assert.equal(opened, 1);
+
+  const plain = draw(metricTile({ label: "CO₂", value: "861", unit: "ppm", icon: "mdi:molecule-co2", tone: "success", status: "Good" })).firstElementChild;
+  assert.equal(plain.localName, "div");
+  assert.equal(plain.querySelector(".family-device-disc").dataset.tone, "success");
+  assert.equal(text(plain.querySelector(".family-visually-hidden")), "Good", "the tint is said in words too");
+  assert.equal(plain.title, "Good");
+});
+
+test("a missing reading says so, without its value or a healthy tint", () => {
+  const tile = draw(metricTile({ label: "Bed", value: "0", unit: "°C", icon: "mdi:radiator", available: false, tone: "success", status: "Good", on: true })).firstElementChild;
+  assert.equal(text(tile), "Bed Unavailable");
+  assert.equal(tile.classList.contains("on"), false);
+  assert.ok(tile.querySelector(".family-device-disc.unavailable"));
+  assert.equal(tile.querySelector(".family-device-disc").hasAttribute("data-tone"), false);
+});
+
+test("the pages of a card are tiles of the same grid", () => {
+  let target;
+  const nav = draw(navigationTiles({ label: "Printer sections", items: [
+    { id: "control", label: "Control", icon: "mdi:tune", onClick: (event) => { target = event.currentTarget; } },
+    { label: "Find", icon: "mdi:volume-high", hasPopup: false, disabled: true, onClick() {} },
+    { label: "Dock", icon: "mdi:home-import-outline", hasPopup: false, pending: true, onClick() {} },
+  ] })).querySelector("nav.family-tile-grid[aria-label='Printer sections']");
+  const [control, find, dock] = nav.querySelectorAll("button.family-device-face");
+  control.click();
+  assert.equal(target, control, "a dialog can return focus to its tile");
+  assert.equal(control.dataset.nav, "control");
+  assert.equal(control.getAttribute("aria-haspopup"), "dialog");
+  assert.equal(control.hasAttribute("aria-busy"), false);
+  assert.equal(find.hasAttribute("aria-haspopup"), false);
+  assert.equal(find.disabled, true);
+  assert.equal(dock.getAttribute("aria-busy"), "true");
+  assert.ok(dock.querySelector(".family-pending-indicator"));
+  for (const tile of nav.children) assert.ok(tile.querySelector(".family-device-layout > .family-device-disc:first-child"), "the icon comes first");
+});
+
+test("small readings inside a tile have their icon on the left", () => {
+  const group = draw(telemetry({ label: "Fans", items: [
+    { label: "Supply fan", value: "906 rpm", icon: "mdi:fan", on: true, onClick() {}, ariaLabel: "Supply fan: 906 rpm. Open details" },
+    { label: "Post-heater", value: "Unavailable", icon: "mdi:radiator", missing: true },
+  ] })).querySelector(".family-telemetry.icons[role=group]");
+  assert.equal(group.getAttribute("aria-label"), "Fans");
+  assert.match(group.getAttribute("style"), /--family-telemetry-columns:2/);
+  const [fan, heater] = group.children;
+  assert.deepEqual([...fan.children].map((node) => node.localName), ["ha-icon", "span", "span"]);
+  assert.equal(fan.localName, "button");
+  assert.ok(fan.classList.contains("on"));
+  assert.equal(heater.localName, "div");
+  assert.ok(heater.querySelector(".family-unavailable"));
+  assert.match(telemetryStyles.cssText, /\.family-telemetry\.icons \.family-telemetry-cell \{[^}]*grid-template-columns: auto minmax\(0, 1fr\)/);
+});
+
+test("the header's disc lights up while the device works, and a disclosure has its icon in one", () => {
+  assert.match(headerStyles.cssText, /\.family-brand \{[^}]*width: 56px;[^}]*border-radius: 31%/);
+  assert.match(headerStyles.cssText, /\.family-brand\.on \{\s*background: var\(--family-brand-fill, var\(--family-active\)\);\s*color: var\(--icon-on-fill\)/);
+  const toggle = draw(disclosure({ label: "Activity", icon: "mdi:history", expanded: false, onToggle() {}, content: "x", summary: "7 coffees" })).querySelector("button");
+  assert.ok(toggle.firstElementChild.matches(".family-row-disc"));
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(draw(disclosure({ label: "Activity", expanded: true, onToggle() {}, content: "x" })).querySelector(".family-row-disc"), null);
 });
