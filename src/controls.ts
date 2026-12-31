@@ -1,7 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { live } from "lit/directives/live.js";
-import { pendingIndicator, type Tone } from "./components.js";
+import { pendingIndicator, rowCopy, rowDisc, type RowDiscOptions } from "./components.js";
 import { UI_ICONS } from "./primitives.js";
 
 /**
@@ -92,7 +92,7 @@ export function valueStepper(options: ValueStepperOptions): TemplateResult {
   </div>`;
 }
 
-export interface RangeControlOptions {
+export interface RangeControlOptions extends RowDiscOptions {
   label: string;
   value: number;
   min?: number;
@@ -115,17 +115,22 @@ export interface RangeControlOptions {
  * after every arrow key.
  */
 export function rangeControl(options: RangeControlOptions): TemplateResult {
+  const min = options.min ?? 0;
+  const max = options.max ?? 100;
+  const fill = (value: number) => `--family-range-fill: ${max > min ? Math.min(1, Math.max(0, (value - min) / (max - min))) : 0}`;
   const handle = (event: Event, apply?: (value: number) => unknown) => {
     const input = event.target as HTMLInputElement;
     if (options.pending) input.value = String(options.value);
     else apply?.(Number(input.value));
+    // The filled part follows the thumb, also for a card that does not render while dragging.
+    input.setAttribute("style", fill(Number(input.value)));
   };
   return html`<label
-    class="family-range ${options.className || ""}"
+    class="family-range ${options.icon ? "with-disc" : ""} ${options.className || ""}"
     aria-busy=${options.pending ? "true" : "false"}
   >
-    <span class="family-range-head"
-      ><span>${options.label}</span
+    ${rowDisc(options)}<span class="family-range-head"
+      ><span class="family-range-label">${options.label}</span
       ><span class="family-range-value"
         >${options.pending ? pendingIndicator() : nothing}<strong>${options.valueText}</strong></span
       ></span
@@ -134,10 +139,11 @@ export function rangeControl(options: RangeControlOptions): TemplateResult {
       type="range"
       aria-label=${options.label}
       aria-valuetext=${options.valueText}
-      min=${options.min ?? 0}
-      max=${options.max ?? 100}
+      min=${min}
+      max=${max}
       step=${options.step ?? 1}
       .value=${live(String(options.value))}
+      style=${live(fill(options.value))}
       ?disabled=${!!options.disabled}
       aria-disabled=${options.disabled || options.pending ? "true" : "false"}
       @input=${(event: Event) => handle(event, options.onInput)}
@@ -147,21 +153,20 @@ export function rangeControl(options: RangeControlOptions): TemplateResult {
 }
 
 /** One setting: name and reading at the start, its control at the end; wraps when narrow. */
-export function controlRow(options: {
+export function controlRow(options: RowDiscOptions & {
   label: string;
   secondary?: unknown;
-  icon?: string;
-  /** Tints the icon disc, e.g. `accent` for something at work. */
-  tone?: Tone;
   control: unknown;
+  /**
+   * The id of the one field in `control`: the disc and the name become its label, so a tap on
+   * them reaches the field.
+   */
+  for?: string;
   className?: string;
 }): TemplateResult {
+  const name = html`${rowDisc(options)}${rowCopy(options.label, options.secondary)}`;
   return html`<div class="family-control-row ${options.className || ""}">
-    ${rowDisc(options.icon, options.tone)}<span class="family-control-copy"
-      ><strong>${options.label}</strong>${options.secondary
-        ? html`<small>${options.secondary}</small>`
-        : nothing}</span
-    >
+    ${options.for ? html`<label class="family-control-label" for=${options.for}>${name}</label>` : name}
     <div class="family-control-end">${options.control}</div>
   </div>`;
 }
@@ -190,12 +195,17 @@ export interface SegmentedControlOptions<T extends string | number = string> {
    * its segment while `value` still says what the device reports; `true` marks the current one.
    */
   pending?: boolean | T;
+  /**
+   * `manual`: an arrow key only moves the focus, and Enter, Space or a click chooses. For a choice
+   * that commands a device at once. Default `auto`, as native radio buttons.
+   */
+  activation?: "auto" | "manual";
   className?: string;
 }
 
 /**
  * One choice out of a few, as a radio group: Tab enters at the current choice, and an arrow key
- * moves the choice, as with native radio buttons.
+ * moves the choice, as with native radio buttons, or only the focus with `activation: "manual"`.
  */
 export function segmentedControl<T extends string | number>(
   options: SegmentedControlOptions<T>,
@@ -221,7 +231,7 @@ export function segmentedControl<T extends string | number>(
     const buttons = [...group.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
     const next = (buttons.indexOf(event.target as HTMLButtonElement) + step + buttons.length) % buttons.length;
     buttons[next].focus();
-    choose(enabled[next]);
+    if (options.activation !== "manual") choose(enabled[next]);
   };
   const reasons = new Map<string, string[]>();
   for (const { disabled, reason, label } of options.options)
@@ -264,19 +274,13 @@ export function segmentedControl<T extends string | number>(
   </div>`;
 }
 
-const rowDisc = (icon?: string, tone: Tone = "neutral") =>
-  icon
-    ? html`<span class="family-row-disc" data-tone=${tone}><ha-icon .icon=${icon} aria-hidden="true"></ha-icon></span>`
-    : nothing;
-const rowCopy = (label: string, secondary: unknown) => html`<span class="family-control-copy"
-  ><strong>${label}</strong>${secondary ? html`<small>${secondary}</small>` : nothing}</span
->`;
-
 export interface SwitchRowOptions {
   label: string;
   /** Second line, e.g. what it does or why it is disabled. It stays readable while disabled. */
   secondary?: unknown;
   icon?: string;
+  /** Accessible name when the visible text lacks context. */
+  ariaLabel?: string;
   /** What is set now; `onChange` receives the opposite. */
   checked: boolean;
   onChange: (checked: boolean) => unknown;
@@ -294,6 +298,7 @@ export function switchRow(options: SwitchRowOptions): TemplateResult {
     type="button"
     class="family-row family-switch-row ${options.surface ? "family-surface" : ""} ${options.className || ""}"
     role="switch"
+    aria-label=${ifDefined(options.ariaLabel)}
     aria-checked=${options.checked ? "true" : "false"}
     aria-busy=${options.pending ? "true" : "false"}
     aria-disabled=${options.disabled || options.pending ? "true" : "false"}
@@ -302,18 +307,17 @@ export function switchRow(options: SwitchRowOptions): TemplateResult {
       if (!options.pending) options.onChange(!options.checked);
     }}
   >
-    ${rowDisc(options.icon)}${rowCopy(options.label, options.secondary)}<span class="family-switch" aria-hidden="true"
+    ${rowDisc({ icon: options.icon })}${rowCopy(options.label, options.secondary)}<span class="family-switch" aria-hidden="true"
       >${options.pending ? pendingIndicator() : nothing}</span
     >
   </button>`;
 }
 
-export interface NavigationRowOptions {
+export interface NavigationRowOptions extends RowDiscOptions {
   label: string;
   secondary?: unknown;
-  icon?: string;
-  /** Tints the icon disc, e.g. `warning` for a reminder. */
-  tone?: Tone;
+  /** `data-nav`, for the card's own tests and focus handling. */
+  id?: string;
   /** Before the chevron, e.g. a value or a small chart. */
   trailing?: unknown;
   /** Pass `event.currentTarget` to `flow.open`, so closing returns focus to the row. */
@@ -333,12 +337,13 @@ export function navigationRow(options: NavigationRowOptions): TemplateResult {
   return html`<button
     type="button"
     class="family-row family-navigation-row ${options.surface === false ? "" : "family-surface"} ${options.className || ""}"
+    data-nav=${ifDefined(options.id)}
     aria-label=${ifDefined(options.ariaLabel)}
     aria-haspopup=${ifDefined(options.hasPopup === false ? undefined : "dialog")}
     ?disabled=${!!options.disabled}
     @click=${options.onClick}
   >
-    ${rowDisc(options.icon, options.tone)}${rowCopy(options.label, options.secondary)}${options.trailing
+    ${rowDisc(options)}${rowCopy(options.label, options.secondary)}${options.trailing
       ? html`<span class="family-row-trailing">${options.trailing}</span>`
       : nothing}<ha-icon class="family-row-next" .icon=${UI_ICONS.next} aria-hidden="true"></ha-icon>
   </button>`;
@@ -421,6 +426,20 @@ export const controlStyles = css`
     min-width: 0;
     font-size: 13px;
   }
+  /* The disc stands beside both lines, as in the rows around it. */
+  .family-range.with-disc {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  .family-range.with-disc > .family-row-disc {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .family-range-label {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
   .family-range-head {
     display: flex;
     align-items: center;
@@ -434,14 +453,65 @@ export const controlStyles = css`
     gap: 8px;
     font-variant-numeric: tabular-nums;
   }
+  /* The track and fill of levelMeter with a thumb on it: the browser's own track is nearly black
+     in a light theme and brown in a dark one. */
   .family-range input {
+    --thumb: 20px;
+    --stop: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--family-range-fill, 0));
+    --rail: color-mix(in srgb, var(--primary-text-color) 12%, transparent);
+    --fill: var(--family-range-color, var(--primary-color));
+    --to: right;
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
     width: 100%;
+    min-width: 0;
     height: 44px;
     margin: 0;
-    accent-color: var(--primary-color);
+    border-radius: 8px;
+    background: transparent;
     cursor: pointer;
     /* Vertical page scrolling still starts on the slider. */
     touch-action: pan-y;
+  }
+  .family-range input:dir(rtl) {
+    --to: left;
+  }
+  .family-range input::-webkit-slider-runnable-track {
+    box-sizing: border-box;
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(to var(--to), var(--fill) var(--stop), var(--rail) var(--stop));
+    /* Forced colours drop the fill. */
+    outline: 1px solid transparent;
+  }
+  .family-range input::-moz-range-track {
+    box-sizing: border-box;
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(to var(--to), var(--fill) var(--stop), var(--rail) var(--stop));
+    outline: 1px solid transparent;
+  }
+  .family-range input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    width: var(--thumb);
+    height: var(--thumb);
+    margin-top: calc((6px - var(--thumb)) / 2);
+    border: 1px solid transparent;
+    border-radius: 50%;
+    background: var(--fill);
+    background-clip: border-box;
+  }
+  .family-range input::-moz-range-thumb {
+    box-sizing: border-box;
+    width: var(--thumb);
+    height: var(--thumb);
+    border: 1px solid transparent;
+    border-radius: 50%;
+    background: var(--fill);
+    background-clip: border-box;
   }
   .family-range input[aria-disabled="true"] {
     cursor: default;
@@ -454,9 +524,19 @@ export const controlStyles = css`
     gap: 8px 12px;
     min-height: 44px;
   }
+  .family-control-label {
+    display: flex;
+    flex: 1 1 124px;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    min-height: 44px;
+    cursor: pointer;
+  }
+  /* The name keeps a narrow column before its control moves to the next line. */
   .family-control-copy {
     display: grid;
-    flex: 1 1 120px;
+    flex: 1 1 76px;
     gap: 2px;
     min-width: 0;
   }
@@ -627,7 +707,7 @@ export const controlStyles = css`
     color: var(--secondary-text-color);
     background: var(--disc-rest);
   }
-  .family-row-disc:not([data-tone="neutral"]) {
+  .family-row-disc[data-tone]:not([data-tone="neutral"]) {
     color: var(--family-tone);
     background: color-mix(in srgb, var(--family-tone) 16%, transparent);
   }

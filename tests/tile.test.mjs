@@ -5,8 +5,8 @@ const window = new Window({ url: "http://localhost" });
 for (const key of ["window", "document", "Document", "HTMLElement", "Element", "customElements", "CSSStyleSheet", "Event", "CustomEvent"]) {
   Object.defineProperty(globalThis, key, { value: window[key], configurable: true });
 }
-const { render } = await import("lit");
-const { deviceTile, metricTile, navigationTiles, telemetry, disclosure, headerStyles, telemetryStyles, tileStyles, buildGlow, GLOW_COLORS, familyStyles, DESIGN_TOKENS_CSS, entityStateText, humanizeState, isEntityUnavailable, isPlainOnOff } = await import("../dist/index.js");
+const { render, html } = await import("lit");
+const { deviceTile, metricTile, actionTile, navigationTile, navigationTiles, telemetry, disclosure, headerStyles, telemetryStyles, tileStyles, buildGlow, GLOW_COLORS, familyStyles, DESIGN_TOKENS_CSS, entityStateText, humanizeState, isEntityUnavailable, isPlainOnOff } = await import("../dist/index.js");
 
 const mount = (options) => {
   const container = document.createElement("div");
@@ -46,7 +46,7 @@ test("every tone has its own fill and a glow of the same colour", () => {
   assert.equal(mount({ name: "Bed", icon: "mdi:radiator", on: true, tone: "heat" }).querySelector(".family-device-disc.on").dataset.deviceTone, "heat");
   const fills = { on: "--switch-on-color", power: "--switch-smart-on-color", alert: "--switch-lock-unlocked-color", heat: "--status-heat-color", active: "--family-active" };
   for (const [tone, colour] of Object.entries(fills)) {
-    assert.match(rules, new RegExp(`\\.family-device-disc\\.on${tone === "on" ? "" : `\\[data-device-tone="${tone}"\\]`} \\{\\s*background: var\\(${colour}[,)]`));
+    assert.match(familyStyles.cssText, new RegExp(`:is\\(\\.family-device-disc, \\.family-row-disc\\)\\.on${tone === "on" ? "" : `\\[data-device-tone="${tone}"\\]`} \\{\\s*background: var\\(${colour}[,)]`));
     assert.match(GLOW_COLORS[tone].weak, new RegExp(`var\\(${colour},`));
     assert.match(GLOW_COLORS[tone].strong, new RegExp(`var\\(${colour},`));
   }
@@ -186,10 +186,11 @@ test("a missing reading says so, without its value or a healthy tint", () => {
 
 test("the pages of a card are tiles of the same grid", () => {
   let target;
+  let presses = 0;
   const nav = draw(navigationTiles({ label: "Printer sections", items: [
     { id: "control", label: "Control", icon: "mdi:tune", onClick: (event) => { target = event.currentTarget; } },
     { label: "Find", icon: "mdi:volume-high", hasPopup: false, disabled: true, onClick() {} },
-    { label: "Dock", icon: "mdi:home-import-outline", hasPopup: false, pending: true, onClick() {} },
+    { label: "Dock", icon: "mdi:home-import-outline", hasPopup: false, pending: true, onClick: () => presses++ },
   ] })).querySelector("nav.family-tile-grid[aria-label='Printer sections']");
   const [control, find, dock] = nav.querySelectorAll("button.family-device-face");
   control.click();
@@ -200,6 +201,10 @@ test("the pages of a card are tiles of the same grid", () => {
   assert.equal(find.hasAttribute("aria-haspopup"), false);
   assert.equal(find.disabled, true);
   assert.equal(dock.getAttribute("aria-busy"), "true");
+  assert.equal(dock.disabled, false, "a disabled tile would drop the keyboard focus");
+  assert.equal(dock.getAttribute("aria-disabled"), "true");
+  dock.click();
+  assert.equal(presses, 0, "a second press waits for the first command");
   assert.ok(dock.querySelector(".family-pending-indicator"));
   for (const tile of nav.children) assert.ok(tile.querySelector(".family-device-layout > .family-device-disc:first-child"), "the icon comes first");
 });
@@ -208,10 +213,12 @@ test("small readings inside a tile have their icon on the left", () => {
   const group = draw(telemetry({ label: "Fans", items: [
     { label: "Supply fan", value: "906 rpm", icon: "mdi:fan", on: true, onClick() {}, ariaLabel: "Supply fan: 906 rpm. Open details" },
     { label: "Post-heater", value: "Unavailable", icon: "mdi:radiator", missing: true },
+    { label: "Heater", value: "On", icon: "mdi:radiator", on: true, activeTone: "heat" },
   ] })).querySelector(".family-telemetry.icons[role=group]");
   assert.equal(group.getAttribute("aria-label"), "Fans");
-  assert.match(group.getAttribute("style"), /--family-telemetry-columns:2/);
-  const [fan, heater] = group.children;
+  assert.match(group.getAttribute("style"), /--family-telemetry-columns:3/);
+  const [fan, heater, heating] = group.children;
+  assert.ok(heating.matches(".on.heat") && !fan.matches(".heat"));
   assert.deepEqual([...fan.children].map((node) => node.localName), ["ha-icon", "span", "span"]);
   assert.equal(fan.localName, "button");
   assert.ok(fan.classList.contains("on"));
@@ -220,11 +227,64 @@ test("small readings inside a tile have their icon on the left", () => {
   assert.match(telemetryStyles.cssText, /\.family-telemetry\.icons \.family-telemetry-cell \{[^}]*grid-template-columns: auto minmax\(0, 1fr\)/);
 });
 
+test("an action is a tile that lights up only for what is on or at work", () => {
+  const tile = (options) => draw(actionTile({ label: "Light", icon: "mdi:lightbulb", onClick() {}, ...options }));
+  const face = (root) => root.querySelector(".family-tile-wrap > button.family-device-face");
+  const light = tile({ pressed: true, id: "light" });
+  assert.equal(face(light).getAttribute("aria-pressed"), "true");
+  assert.equal(face(light).dataset.action, "light");
+  assert.ok(face(light).classList.contains("on") && light.querySelector(".glow-overlay"));
+  const off = tile({ pressed: false });
+  assert.equal(face(off).getAttribute("aria-pressed"), "false");
+  assert.ok(!face(off).classList.contains("on") && !off.querySelector(".glow-overlay"));
+
+  const boost = tile({ label: "Boost", on: true, tone: "active", state: "13 min left" });
+  assert.equal(face(boost).hasAttribute("aria-pressed"), false, "at work, but no switch");
+  assert.equal(boost.querySelector(".family-device-disc.on").dataset.deviceTone, "active");
+
+  let presses = 0;
+  const busy = tile({ state: "15 min", pending: true, pendingLabel: "Starting…", disabled: true, onClick: () => presses++ });
+  assert.equal(face(busy).disabled, false, "a disabled tile would drop the keyboard focus");
+  assert.equal(text(busy.querySelector(".family-device-state")), "Starting…");
+  face(busy).click();
+  assert.equal(presses, 0);
+
+  const gone = tile({ pressed: true, unavailable: true });
+  assert.equal(face(gone).disabled, true);
+  assert.ok(!face(gone).classList.contains("on") && !gone.querySelector(".glow-overlay"));
+  assert.match(rules, /\.family-device-face:disabled \{[^}]*opacity: 1/, "a see-through face would show a neighbour's glow");
+});
+
+test("one page can share a grid with other tiles", () => {
+  const page = draw(navigationTile({ id: "history", label: "History", icon: "mdi:history", title: "History", onClick() {} })).firstElementChild;
+  assert.ok(page.matches('button.family-device-face[data-nav="history"][aria-haspopup="dialog"][title="History"]'));
+});
+
+test("a reading that is not set up is quiet, and a tile can bring its own disc", () => {
+  const quiet = draw(metricTile({ label: "Outside", note: "Not configured", icon: "mdi:thermometer" })).firstElementChild;
+  assert.equal(text(quiet), "Outside Not configured");
+  assert.ok(quiet.querySelector(".reading"), "its name is still the small label");
+  assert.equal(quiet.querySelector(".family-device-value, .unavailable"), null);
+
+  const own = html`<span class="family-device-disc phase">L1</span>`;
+  const phase = draw(metricTile({ label: "Kitchen", value: "4.1", unit: "A", disc: own })).firstElementChild;
+  assert.equal(text(phase.querySelector(".family-device-layout").firstElementChild), "L1");
+  assert.equal(phase.querySelectorAll(".family-device-disc").length, 1);
+  const broken = draw(metricTile({ label: "Kitchen", value: "4.1", disc: own, available: false })).firstElementChild;
+  assert.ok(broken.querySelector(".family-device-disc.unavailable ha-icon") && !broken.querySelector(".phase"));
+});
+
 test("the header's disc lights up while the device works, and a disclosure has its icon in one", () => {
   assert.match(headerStyles.cssText, /\.family-brand \{[^}]*width: 56px;[^}]*border-radius: 31%/);
   assert.match(headerStyles.cssText, /\.family-brand\.on \{\s*background: var\(--family-brand-fill, var\(--family-active\)\);\s*color: var\(--icon-on-fill\)/);
   const toggle = draw(disclosure({ label: "Activity", icon: "mdi:history", expanded: false, onToggle() {}, content: "x", summary: "7 coffees" })).querySelector("button");
+  assert.ok(toggle.matches(".family-disclosure.family-surface > .family-row"), "a row like the navigation rows around it");
   assert.ok(toggle.firstElementChild.matches(".family-row-disc"));
+  assert.equal(text(toggle.querySelector(".family-row-trailing")), "7 coffees");
   assert.equal(toggle.getAttribute("aria-expanded"), "false");
   assert.equal(draw(disclosure({ label: "Activity", expanded: true, onToggle() {}, content: "x" })).querySelector(".family-row-disc"), null);
+  const inside = draw(disclosure({ label: "Activity", secondary: "7 today", surface: false, expanded: true, onToggle() {}, content: "entries" })).firstElementChild;
+  assert.equal(inside.classList.contains("family-surface"), false);
+  assert.equal(text(inside.querySelector("small")), "7 today");
+  assert.equal(text(inside.querySelector(".family-disclosure-content")), "entries");
 });

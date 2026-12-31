@@ -2,6 +2,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { pendingIndicator, type Tone } from "./components.js";
 import { UNAVAILABLE_TEXT } from "./format.js";
+import { GLOW_COLORS, buildGlow, tileGlow } from "./glow.js";
 
 /**
  * Fill of the icon disc while on: a light or switch, a metered plug, an open lock or gate, a
@@ -15,8 +16,13 @@ export interface DeviceTileOptions {
   shortName?: string;
   icon?: string;
   /**
+   * Takes the place of the icon and its disc, e.g. a spool's colour or "L1". Give the element the
+   * class `family-device-disc`, which has the place and the size.
+   */
+  disc?: unknown;
+  /**
    * A reading: the value stands out and the name becomes its small label. The state then says
-   * something about the value, e.g. "of 220 °C".
+   * something about the value, e.g. "of 220 °C". An empty value leaves the line out.
    */
   value?: string;
   unit?: string;
@@ -70,7 +76,9 @@ export function deviceTile(options: DeviceTileOptions): TemplateResult {
     style=${options.style || nothing}
   >
     <div class="family-device-layout">
-      ${icon || options.pending
+      ${options.disc && !options.pending && !options.unavailable
+        ? options.disc
+        : icon || options.pending
         ? html`<span class=${disc} data-device-tone=${options.tone || "on"} data-tone=${ifDefined(status)}
             >${options.pending
               ? pendingIndicator()
@@ -84,7 +92,7 @@ export function deviceTile(options: DeviceTileOptions): TemplateResult {
                 ><span class="family-device-name short" aria-hidden="true">${options.shortName}</span>`
             : html`<span class="family-device-name">${options.name}</span>`
           : nothing}
-        ${reading && !options.unavailable
+        ${options.value && !options.unavailable
           ? html`<span class="family-device-value"
               >${options.value}${options.unit ? html`<small>${options.unit}</small>` : nothing}</span
             >`
@@ -117,9 +125,15 @@ export interface MetricTileOptions {
   label: string;
   /** See `DeviceTileOptions.shortName`. */
   shortLabel?: string;
-  value: string;
+  /**
+   * Leave it out for a reading the device does not have or the card is not set up for, and say so
+   * in `note`: quiet, without the alert of `available: false`.
+   */
+  value?: string;
   unit?: string;
   icon?: string;
+  /** See `DeviceTileOptions.disc`. */
+  disc?: unknown;
   /** `false`: the reading is missing, and says so. */
   available?: boolean;
   /** A line under the value, e.g. its target. */
@@ -148,7 +162,8 @@ export function metricTile(options: MetricTileOptions): TemplateResult {
     name: options.label,
     shortName: options.shortLabel,
     icon: options.icon,
-    value: options.value,
+    disc: options.disc,
+    value: options.value ?? "",
     unit: options.unit,
     state: options.note,
     status: options.tone,
@@ -171,6 +186,90 @@ export function metricTile(options: MetricTileOptions): TemplateResult {
     : html`<div class=${classes} title=${ifDefined(options.status)}>${content}</div>`;
 }
 
+interface FaceOptions {
+  label: string;
+  icon: string;
+  state?: string;
+  on?: boolean;
+  tone?: DeviceTileTone;
+  pending?: boolean;
+  disabled?: boolean;
+  unavailable?: boolean;
+  ariaLabel?: string;
+  title?: string;
+  hasPopup?: "dialog" | "menu";
+  pressed?: boolean;
+  nav?: string;
+  action?: string;
+  onClick: (event: MouseEvent) => unknown;
+}
+/** While pending it stays enabled and ignores a press: disabling it would drop the keyboard focus. */
+const tileButton = (options: FaceOptions) => html`<button
+  type="button"
+  class=${options.on ? "family-device-face on" : "family-device-face"}
+  data-nav=${ifDefined(options.nav)}
+  data-action=${ifDefined(options.action)}
+  title=${ifDefined(options.title)}
+  aria-label=${ifDefined(options.ariaLabel)}
+  aria-pressed=${ifDefined(options.pressed === undefined ? undefined : String(options.pressed))}
+  aria-haspopup=${ifDefined(options.hasPopup)}
+  aria-busy=${ifDefined(options.pending ? "true" : undefined)}
+  aria-disabled=${ifDefined(options.pending ? "true" : undefined)}
+  ?disabled=${(!!options.disabled || !!options.unavailable) && !options.pending}
+  @click=${(event: MouseEvent) => {
+    if (!options.pending) options.onClick(event);
+  }}
+>${deviceTile({
+  name: options.label,
+  icon: options.icon,
+  state: options.state,
+  on: options.on,
+  tone: options.tone,
+  pending: options.pending,
+  unavailable: options.unavailable,
+})}</button>`;
+
+export interface ActionTileOptions {
+  label: string;
+  icon: string;
+  /** A second line, e.g. the time left, or a state that is more than on and off. */
+  state?: string;
+  /** For a switch or one of a few choices: a lit disc, the glow, and `aria-pressed`. */
+  pressed?: boolean;
+  /** Lit without being a switch: something is at work, and the press does something else. */
+  on?: boolean;
+  /** Colour of the disc and the glow. Default `on` (amber); `active` for work in progress. */
+  tone?: DeviceTileTone;
+  /** The command is on its way: a second press is ignored and the focus stays. */
+  pending?: boolean;
+  /** Takes the place of `state` while pending, e.g. "Starting…". */
+  pendingLabel?: string;
+  disabled?: boolean;
+  unavailable?: boolean;
+  hasPopup?: "dialog" | "menu";
+  /** Accessible name when the visible text lacks context. */
+  ariaLabel?: string;
+  title?: string;
+  /** `data-action`, for the card's own tests and focus handling. */
+  id?: string;
+  onClick: (event: MouseEvent) => unknown;
+}
+
+/** An action, a switch or one of a few choices, as a tile of `.family-tile-grid`. */
+export function actionTile(options: ActionTileOptions): TemplateResult {
+  const on = (options.on ?? !!options.pressed) && !options.unavailable;
+  const tone = options.tone || "on";
+  return html`<div class="family-tile-wrap">
+    ${tileGlow(buildGlow(GLOW_COLORS[tone], "static", on))}${tileButton({
+      ...options,
+      on,
+      tone,
+      state: options.pending ? options.pendingLabel ?? options.state : options.state,
+      action: options.id,
+    })}
+  </div>`;
+}
+
 export interface NavigationTile {
   label: string;
   icon: string;
@@ -184,20 +283,23 @@ export interface NavigationTile {
   hasPopup?: "dialog" | false;
   pending?: boolean;
   disabled?: boolean;
+  ariaLabel?: string;
+  title?: string;
 }
+
+/** One page of the card as a tile, for a grid it shares with other tiles, such as an `actionTile`. */
+export const navigationTile = (item: NavigationTile): TemplateResult =>
+  tileButton({
+    ...item,
+    state: item.secondary,
+    hasPopup: item.hasPopup === false ? undefined : "dialog",
+    nav: item.id,
+  });
 
 /** The card's pages, as tiles of the same shape and in the same grid as everything above them. */
 export function navigationTiles(options: { label: string; items: readonly NavigationTile[] }): TemplateResult {
   return html`<nav class="family-navigation family-tile-grid" aria-label=${options.label}>
-    ${options.items.map((item) => html`<button
-      type="button"
-      class="family-device-face"
-      data-nav=${ifDefined(item.id)}
-      aria-haspopup=${ifDefined(item.hasPopup === false ? undefined : "dialog")}
-      aria-busy=${ifDefined(item.pending ? "true" : undefined)}
-      ?disabled=${!!item.disabled || !!item.pending}
-      @click=${item.onClick}
-    >${deviceTile({ name: item.label, icon: item.icon, state: item.secondary, pending: item.pending })}</button>`)}
+    ${options.items.map(navigationTile)}
   </nav>`;
 }
 
@@ -252,7 +354,9 @@ export const tileStyles = css`
   .family-device-face.on .family-device-readings,
   .family-device-face.on .reading .family-device-name,
   .family-device-face.on .family-device-value small { color: var(--family-muted-active); }
-  .family-device-face:disabled { cursor: default; }
+  /* Only the contents fade: a see-through face would show a neighbour's glow. */
+  .family-device-face:disabled { cursor: default; opacity: 1; }
+  .family-device-face:disabled:not([aria-busy="true"]) > .family-device-tile:not(:has(.family-device-disc.unavailable)) { opacity: 0.45; }
   /* A command on its way stays fully readable, also where the card dims its disabled buttons. */
   .family-device-face[aria-busy="true"]:disabled { opacity: 1; cursor: progress; }
   .family-device-face:focus-visible { outline: 3px solid var(--primary-color); outline-offset: -3px; }
@@ -296,14 +400,9 @@ export const tileStyles = css`
     --mdc-icon-size: var(--glyph);
     color: inherit;
   }
-  .family-device-disc.on { background: var(--switch-on-color, #ffc107); color: var(--icon-on-fill); }
-  .family-device-disc.on[data-device-tone="power"] { background: var(--switch-smart-on-color, #00c853); }
-  .family-device-disc.on[data-device-tone="alert"] {
-    background: var(--switch-lock-unlocked-color, #e53935);
-    color: var(--status-icon-on-color, #ffffff);
-  }
-  .family-device-disc.on[data-device-tone="heat"] { background: var(--status-heat-color, #ff7043); }
-  .family-device-disc.on[data-device-tone="active"] { background: var(--family-active); }
+  /* The main tile of a card: one size for its disc everywhere. */
+  .family-device-disc.large { --disc: 52px; }
+  .family-device-disc.large ha-icon { --glyph: 30px; }
   .family-device-disc[data-tone] {
     background: color-mix(in srgb, var(--family-tone) 18%, transparent);
     color: color-mix(in srgb, var(--family-tone) 70%, var(--primary-text-color));
@@ -413,6 +512,8 @@ export const tileStyles = css`
     .family-device-layout { column-gap: 4px; padding: 6px 3px 6px clamp(3px, calc(100cqi - 94px), 8px); }
     .family-device-disc { --disc: 24px; }
     .family-device-name { -webkit-line-clamp: 3; -webkit-hyphens: auto; hyphens: auto; }
+    /* "Unavailable" is just wider than the text column. */
+    .family-device-disc.unavailable + .family-device-text .family-device-state { font-size: 11px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .family-device-disc, .family-device-face { transition: none; }

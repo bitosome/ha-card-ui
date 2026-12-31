@@ -3,6 +3,9 @@ import { css } from "lit";
 /** `UI_ICONS.close` as a mask: a pseudo-element cannot hold an `ha-icon`. */
 const CLEAR = css`url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'/%3E%3C/svg%3E")`;
 
+/** `UI_ICONS.check`, heavier: it is drawn at 14px. */
+const TICK = css`url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.2 20.1 1.6 12.5 4.3 9.8 9.2 14.7 19.8 4.1 22.5 6.8z'/%3E%3C/svg%3E")`;
+
 /**
  * Form fields. Classes only, so a card keeps its own inputs, labels and handlers and a card that
  * renders strings can use them too. The markup is in the README.
@@ -48,6 +51,32 @@ export const fieldStyles = css`
   input.family-input {
     -webkit-appearance: none;
     appearance: none;
+  }
+  /* The browser's own arrow sits against the border. Two strokes in the theme's colour. */
+  select.family-input {
+    --arrow: color-mix(in srgb, var(--secondary-text-color) 80%, var(--primary-text-color));
+    -webkit-appearance: none;
+    appearance: none;
+    padding-inline-end: 38px;
+    background-image:
+      linear-gradient(45deg, transparent 41%, var(--arrow) 42% 58%, transparent 59%),
+      linear-gradient(135deg, transparent 41%, var(--arrow) 42% 58%, transparent 59%);
+    background-position: right 18px top 50%, right 12px top 50%;
+    background-repeat: no-repeat;
+    background-size: 6px 6px;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  select.family-input:dir(rtl) {
+    background-position: left 12px top 50%, left 18px top 50%;
+  }
+  select.family-input:disabled {
+    cursor: default;
+  }
+  /* The open list takes the field's see-through face otherwise: light text on white. */
+  select.family-input option {
+    color: var(--primary-text-color);
+    background: var(--family-surface);
   }
   .family-input::placeholder {
     color: var(--secondary-text-color);
@@ -106,12 +135,47 @@ export const fieldStyles = css`
     cursor: pointer;
   }
   .family-check input {
+    -webkit-appearance: none;
+    appearance: none;
+    display: grid;
     flex: none;
-    width: 20px;
-    height: 20px;
+    place-items: center;
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
     margin: 0;
-    accent-color: var(--primary-color);
+    border: 2px solid color-mix(in srgb, var(--secondary-text-color) 70%, transparent);
+    border-radius: 7px;
+    background: transparent;
     cursor: inherit;
+  }
+  .family-check input::before {
+    content: "";
+    width: 14px;
+    height: 14px;
+    background: var(--text-primary-color, var(--primary-background-color));
+    -webkit-mask: ${TICK} center / contain no-repeat;
+    mask: ${TICK} center / contain no-repeat;
+    opacity: 0;
+  }
+  .family-check input:checked {
+    border-color: var(--primary-color);
+    background: var(--primary-color);
+  }
+  .family-check input:checked::before {
+    opacity: 1;
+  }
+  .family-check input:disabled {
+    opacity: 0.45;
+  }
+  @media (forced-colors: active) {
+    .family-check input {
+      -webkit-appearance: auto;
+      appearance: auto;
+    }
+    .family-check input::before {
+      content: none;
+    }
   }
   .family-check small {
     display: block;

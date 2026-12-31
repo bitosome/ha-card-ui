@@ -199,6 +199,29 @@ export const familyStyles = css`
     border-radius: var(--tile-border-radius, 12px);
     box-shadow: var(--tile-shadow-default);
   }
+  /* A large tile whose device is at work: the brighter face of a tile that is on, with its glow. */
+  .family-surface.on {
+    --secondary-text-color: var(--family-muted-active);
+    background: var(--tile-face-active);
+  }
+  /* The fill of an icon disc while on, in a tile and in a row. */
+  :is(.family-device-disc, .family-row-disc).on {
+    background: var(--switch-on-color, #ffc107);
+    color: var(--icon-on-fill);
+  }
+  :is(.family-device-disc, .family-row-disc).on[data-device-tone="power"] {
+    background: var(--switch-smart-on-color, #00c853);
+  }
+  :is(.family-device-disc, .family-row-disc).on[data-device-tone="alert"] {
+    background: var(--switch-lock-unlocked-color, #e53935);
+    color: var(--status-icon-on-color, #ffffff);
+  }
+  :is(.family-device-disc, .family-row-disc).on[data-device-tone="heat"] {
+    background: var(--status-heat-color, #ff7043);
+  }
+  :is(.family-device-disc, .family-row-disc).on[data-device-tone="active"] {
+    background: var(--family-active);
+  }
   @media (hover: hover) {
     .family-icon-button:not(:disabled):hover {
       background: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
@@ -245,6 +268,14 @@ export const headerStyles = css`
   .family-identity {
     min-width: 0;
     flex: 1;
+  }
+  /* The title with its state chip beside it. */
+  .family-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
   }
   .family-title {
     font-size: 18px;
@@ -335,7 +366,10 @@ export const telemetryStyles = css`
     color: var(--secondary-text-color);
   }
   .family-telemetry.icons .on ha-icon {
-    color: var(--family-telemetry-on, var(--family-active-text));
+    color: var(--family-active-text);
+  }
+  .family-telemetry.icons .on.heat ha-icon {
+    color: var(--family-heat-text);
   }
   .family-telemetry.icons .family-telemetry-label {
     font-size: 11px;
@@ -343,6 +377,11 @@ export const telemetryStyles = css`
   }
   .family-telemetry.icons .family-telemetry-value {
     line-height: 1.3;
+  }
+  /* "Unavailable" stays one word in a third of a phone. */
+  .family-telemetry.icons .family-telemetry-value.family-unavailable {
+    font-size: 11px;
+    font-weight: 400;
   }
   button.family-telemetry-cell {
     cursor: pointer;
@@ -361,6 +400,9 @@ export const telemetryStyles = css`
     .family-telemetry.icons .family-telemetry-cell {
       column-gap: 5px;
       padding-inline: 5px;
+    }
+    .family-telemetry.icons .family-telemetry-value.family-unavailable {
+      font-size: 10px;
     }
   }
 `;

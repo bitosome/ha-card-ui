@@ -2,6 +2,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { UI_ICONS } from "./primitives.js";
 import { meterStyles } from "./meter.js";
+import type { DeviceTileTone } from "./tile.js";
 
 export type Tone =
   | "neutral"
@@ -27,6 +28,68 @@ const icon = (name?: string) =>
 /** Decorative busy marker; the owning control supplies its pending label and aria-busy. */
 export function pendingIndicator() {
   return html`<span class="family-pending-indicator" aria-hidden="true"></span>`;
+}
+
+export interface RowDiscOptions {
+  icon?: string;
+  /** Tints the disc: `accent` for a choice in use, `warning` for a reminder. */
+  tone?: Tone;
+  /** The thing is at work or switched on: the disc is filled, as in its tile. */
+  on?: boolean;
+  /** The fill while on, as in `deviceTile`. */
+  activeTone?: DeviceTileTone;
+}
+
+/** The icon at the start of a row. The row templates draw it; a card needs it only for a row of its own. */
+export function rowDisc(options: RowDiscOptions) {
+  return options.icon
+    ? html`<span
+        class=${options.on ? "family-row-disc on" : "family-row-disc"}
+        data-tone=${options.on ? "neutral" : options.tone || "neutral"}
+        data-device-tone=${ifDefined(options.on ? options.activeTone || "on" : undefined)}
+        >${icon(options.icon)}</span
+      >`
+    : nothing;
+}
+/** Name with a quieter second line, for every row template. */
+export const rowCopy = (label: string, secondary?: unknown) => html`<span class="family-control-copy"
+  ><strong>${label}</strong>${secondary ? html`<small>${secondary}</small>` : nothing}</span
+>`;
+
+export interface FactRowOptions {
+  label: string;
+  /** Formatted value, or a template such as a chip. */
+  value: unknown;
+  unit?: string;
+  /** Not available or not set up: said quietly. */
+  missing?: boolean;
+  /** Opens the entity, or the page the value belongs to. */
+  onClick?: (event: MouseEvent) => unknown;
+  /** Accessible name when the visible text lacks context, e.g. where the click leads. */
+  ariaLabel?: string;
+  hasPopup?: "dialog";
+  className?: string;
+}
+
+/**
+ * A plain fact on a Details page: label, then value at the end. Facts have no icon, because the
+ * eye goes down the values. Put them in `.family-facts` inside a `.family-group`.
+ */
+export function factRow(options: FactRowOptions): TemplateResult {
+  const content = html`<span class="family-fact-label">${options.label}</span
+    ><strong class=${options.missing ? "family-fact-value family-unavailable" : "family-fact-value"}
+      >${options.value}${options.unit && !options.missing ? html`<small>${options.unit}</small>` : nothing}</strong
+    >`;
+  const classes = `family-fact ${options.className || ""}`.trim();
+  return options.onClick
+    ? html`<button
+        type="button"
+        class=${classes}
+        aria-label=${ifDefined(options.ariaLabel)}
+        aria-haspopup=${ifDefined(options.hasPopup)}
+        @click=${options.onClick}
+      >${content}<ha-icon class="family-row-next" .icon=${UI_ICONS.next} aria-hidden="true"></ha-icon></button>`
+    : html`<div class=${classes}>${content}</div>`;
 }
 
 export interface ActionPillOptions {
@@ -77,8 +140,8 @@ export function actionPill(options: ActionPillOptions) {
   </button>`;
 }
 /**
- * Toggle pill: an enabled/selected state inside one pill. It keeps the caller's
- * icon and shows a trailing check when pressed, so selection never relies on colour alone.
+ * Toggle pill: an enabled/selected state inside one pill. Pressed, it is tinted and outlined like
+ * the current choice of `segmentedControl`, so it does not rely on colour alone.
  */
 export function togglePill(options: {
   label: string;
@@ -104,11 +167,7 @@ export function togglePill(options: {
     aria-busy=${options.pending ? "true" : "false"}
     @click=${options.pending ? nothing : options.onClick}
   >
-    ${leading}<span>${options.label}</span><ha-icon
-      class="family-toggle-check"
-      .icon=${UI_ICONS.check}
-      aria-hidden="true"
-    ></ha-icon>
+    ${leading}<span>${options.label}</span>
   </button>`;
 }
 
@@ -239,8 +298,9 @@ export interface TelemetryItem {
   label: string;
   value: string;
   icon: string;
-  /** Its icon takes the colour of work in progress. */
+  /** At work: its icon takes the colour of work in progress, or of a heater. */
   on?: boolean;
+  activeTone?: "active" | "heat";
   missing?: boolean;
   onClick?: (event: MouseEvent) => unknown;
   /** Accessible name when the visible text lacks context, e.g. where the click leads. */
@@ -261,7 +321,7 @@ export function telemetry(options: { label: string; items: readonly TelemetryIte
     ${options.items.map((item) => {
       const content = html`${icon(item.icon)}<span class="family-telemetry-label">${item.label}</span
         ><span class=${`family-telemetry-value ${item.missing ? "family-unavailable" : ""}`.trim()}>${item.value}</span>`;
-      const classes = `family-telemetry-cell ${item.on ? "on" : ""}`.trim();
+      const classes = `family-telemetry-cell ${item.on ? `on ${item.activeTone === "heat" ? "heat" : ""}` : ""}`.trim();
       return item.onClick
         ? html`<button type="button" class=${classes} aria-label=${ifDefined(item.ariaLabel)} @click=${item.onClick}>${content}</button>`
         : html`<div class=${classes}>${content}</div>`;
@@ -269,30 +329,44 @@ export function telemetry(options: { label: string; items: readonly TelemetryIte
   </div>`;
 }
 
-export function disclosure(options: {
+export interface DisclosureOptions {
   label: string;
-  /** In a disc on the left, as in `navigationRow`. */
+  /** Second line, e.g. how many entries there are. */
+  secondary?: unknown;
   icon?: string;
+  tone?: Tone;
   expanded: boolean;
   onToggle: () => unknown;
   content: unknown;
+  /** Before the chevron, e.g. a count. */
   summary?: unknown;
-}) {
-  return html`<section class="family-disclosure">
+  /** A tile of its own, as `navigationRow`. Default true; `false` inside a tile. */
+  surface?: boolean;
+  className?: string;
+}
+
+/** A `navigationRow` that opens in place: the same disc, name and height, with a chevron down. */
+export function disclosure(options: DisclosureOptions): TemplateResult {
+  return html`<section
+    class=${`family-disclosure ${options.surface === false ? "" : "family-surface"} ${options.className || ""}`.replace(/\s+/g, " ").trim()}
+  >
     <button
-      class="family-disclosure-toggle"
+      class="family-row family-disclosure-toggle"
       type="button"
       aria-expanded=${String(options.expanded)}
       @click=${options.onToggle}
     >
-      ${options.icon
-        ? html`<span class="family-row-disc" data-tone="neutral">${icon(options.icon)}</span>`
-        : nothing}<span class="family-disclosure-label">${options.label}</span>${options.summary ?? nothing}${icon(
-        options.expanded ? "mdi:chevron-up" : "mdi:chevron-down",
-      )}</button
-    >${options.expanded ? html`<div>${options.content}</div>` : nothing}
+      ${rowDisc(options)}${rowCopy(options.label, options.secondary)}${options.summary
+        ? html`<span class="family-row-trailing">${options.summary}</span>`
+        : nothing}<ha-icon
+        class="family-row-next"
+        .icon=${options.expanded ? "mdi:chevron-up" : "mdi:chevron-down"}
+        aria-hidden="true"
+      ></ha-icon></button
+    >${options.expanded ? html`<div class="family-disclosure-content">${options.content}</div>` : nothing}
   </section>`;
 }
+
 export const componentStyles = css`
   ${meterStyles}
   .family-pending-indicator {
@@ -336,22 +410,17 @@ export const componentStyles = css`
   }
   .family-toggle[aria-pressed="true"] {
     background: color-mix(in srgb, var(--primary-color) 16%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-color) 40%, transparent);
+    box-shadow: inset 0 0 0 1px var(--family-accent-text);
+    /* Forced colours drop the tint and the ring. */
+    outline: 1px solid transparent;
+    outline-offset: -1px;
+  }
+  .family-toggle[aria-pressed="true"]:focus-visible {
+    outline: 3px solid var(--primary-color);
+    outline-offset: 3px;
   }
   .family-toggle[aria-pressed="true"] ha-icon {
-    color: var(--primary-color);
-  }
-  /*
-   * Unpressed, the check keeps its slot (so selecting never changes the pill's width,
-   * whatever padding a card sets) and the label is shifted by half that slot
-   * (22px icon + 8px gap) so it reads centred. translate does not affect layout.
-   * Low specificity: a left-aligned option list can reset it with "translate: none".
-   */
-  .family-toggle[aria-pressed="false"] .family-toggle-check {
-    visibility: hidden;
-  }
-  .family-toggle:where([aria-pressed="false"]:has(> .family-toggle-check)) > :where(:not(.family-toggle-check)) {
-    translate: 15px 0;
+    color: var(--family-accent-text);
   }
   .family-chip .family-visually-hidden {
     position: absolute;
@@ -462,28 +531,105 @@ export const componentStyles = css`
     font-size: 13px;
     line-height: 1.5;
   }
-  .family-disclosure-toggle {
+  .family-disclosure.family-surface > .family-disclosure-toggle {
+    min-height: 56px;
+    padding: 10px 12px;
+    border-radius: inherit;
+  }
+  .family-disclosure.family-surface > .family-disclosure-content {
+    padding: 0 12px 10px;
+  }
+
+  /* A dialog page is a column of these: settings, facts or a note, each group on one tile face. */
+  .family-group {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    padding: 10px 12px;
+  }
+  .family-group > :is(h2, h3) {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .family-facts {
+    display: grid;
+    min-width: 0;
+  }
+  /* A group of facts only: their own height is the space above and below. */
+  .family-group:has(> .family-facts:only-child) {
+    padding-block: 2px;
+  }
+  .family-fact {
     display: flex;
     align-items: center;
-    gap: 8px;
-    min-height: 44px;
+    justify-content: space-between;
+    gap: 12px;
+    box-sizing: border-box;
     width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: 6px 0;
     border: 0;
+    color: var(--primary-text-color);
     background: transparent;
-    color: inherit;
-    text-align: start;
     font: inherit;
-    cursor: pointer;
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: start;
   }
-  .family-disclosure-label {
-    flex: 1;
-    font-size: 14px;
+  .family-fact + .family-fact {
+    border-top: 1px solid color-mix(in srgb, var(--primary-text-color) 7%, transparent);
+  }
+  .family-fact-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--secondary-text-color);
+    overflow-wrap: anywhere;
+  }
+  .family-fact-value {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 62%;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    overflow-wrap: anywhere;
   }
-  .family-disclosure-toggle > ha-icon {
-    width: 22px;
-    height: 22px;
-    --mdc-icon-size: 22px;
+  .family-fact-value.family-unavailable {
+    font-weight: 400;
+  }
+  .family-fact-value small {
+    margin-inline-start: 3px;
+    color: var(--secondary-text-color);
+    font-size: 12px;
+    font-weight: 400;
+  }
+  .family-fact > .family-row-next {
+    --family-row-icon-size: 18px;
+    margin-inline-start: -4px;
+  }
+  button.family-fact {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button.family-fact:focus-visible {
+    border-radius: 8px;
+    outline: 3px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+  /* An explanation under the group it belongs to. */
+  .family-hint {
+    margin: 0;
+    padding-inline: 12px;
+    color: var(--secondary-text-color);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .family-group > .family-hint {
+    padding-inline: 0;
   }
   .family-dialog-header h2 {
     flex: 1;

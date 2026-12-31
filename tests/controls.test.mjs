@@ -103,6 +103,55 @@ test("range separates dragging from the committed value", () => {
   assert.deepEqual(commits, [70]);
 });
 
+test("the filled part of a range follows the thumb, also without a render, and returns with it", () => {
+  const root = document.createElement("div");
+  const draw = (value) => render(rangeControl({ label: "Fan", value, min: 20, max: 120, valueText: `${value}`, onChange() {} }), root);
+  draw(70);
+  const input = root.querySelector("input");
+  const fill = () => Number(/--family-range-fill: ([\d.]+)/.exec(input.getAttribute("style"))[1]);
+  assert.equal(fill(), 0.5);
+  input.value = "95";
+  input.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.equal(fill(), 0.75);
+  draw(70);
+  assert.equal(input.value, "70");
+  assert.equal(fill(), 0.5, "a refused change takes the fill back too");
+  draw(500);
+  assert.equal(fill(), 1);
+});
+
+test("a range with an icon has the disc of the rows around it", () => {
+  const label = mount(rangeControl({ label: "Fan", icon: "mdi:fan", on: true, activeTone: "active", value: 1, valueText: "1%", onChange() {} })).firstElementChild;
+  assert.ok(label.matches(".family-range.with-disc"));
+  assert.ok(label.firstElementChild.matches('.family-row-disc.on[data-device-tone="active"]'));
+  assert.equal(mount(rangeControl({ label: "Fan", value: 1, valueText: "1%", onChange() {} })).querySelector(".with-disc, .family-row-disc"), null);
+});
+
+test("the name of a row can be the label of its field", () => {
+  const row = mount(controlRow({ label: "Quiet hours begin", icon: "mdi:clock-start", for: "begin", control: html`<input id="begin" type="time">` })).firstElementChild;
+  const label = row.querySelector("label.family-control-label");
+  assert.equal(label.htmlFor, "begin");
+  assert.ok(label.querySelector(".family-row-disc") && label.querySelector("strong"));
+  assert.equal(label.querySelector("input"), null);
+});
+
+test("with manual activation an arrow key moves the focus and commands nothing", () => {
+  const chosen = [];
+  const root = mount(segmentedControl({
+    label: "Air path", activation: "manual", value: "cooling",
+    options: [{ value: "cooling", label: "Cooling" }, { value: "heating", label: "Heating" }], onChange: (value) => chosen.push(value),
+  }));
+  document.body.append(root);
+  const [cooling, heating] = root.querySelectorAll("button");
+  cooling.focus();
+  cooling.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+  assert.equal(document.activeElement, heating);
+  assert.deepEqual(chosen, []);
+  heating.click();
+  assert.deepEqual(chosen, ["heating"], "Enter and Space are a click");
+  root.remove();
+});
+
 test("pending range is busy, ignores input and keeps its focus", () => {
   const seen = [];
   const root = mount(rangeControl({

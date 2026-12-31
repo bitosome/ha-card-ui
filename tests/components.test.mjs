@@ -9,6 +9,8 @@ const { render } = await import("lit");
 const {
   actionPill,
   togglePill,
+  factRow,
+  rowDisc,
   stateChip,
   notice,
   asyncState,
@@ -38,18 +40,17 @@ test("actionPill supports quiet emphasis, initial focus and contextual names", (
   assert.ok(!plain.hasAttribute("aria-label") && !plain.hasAttribute("aria-haspopup"));
 });
 
-test("togglePill exposes aria-pressed and a visible check when selected", () => {
+test("togglePill exposes aria-pressed and keeps its one icon", () => {
   let clicks = 0;
   const on = mount(togglePill({ label: "Schedule", icon: "mdi:calendar", pressed: true, onClick: () => clicks++ })).querySelector("button");
   assert.equal(on.getAttribute("aria-pressed"), "true");
   const icons = [...on.querySelectorAll("ha-icon")].map((node) => node.icon);
-  assert.deepEqual(icons, ["mdi:calendar", "mdi:check"], "keeps its identity icon and adds a check");
+  assert.deepEqual(icons, ["mdi:calendar"], "selecting never adds an icon on the right");
   on.click();
   assert.equal(clicks, 1);
   const off = mount(togglePill({ label: "Schedule", icon: "mdi:calendar", pressed: false, onClick() {} })).querySelector("button");
   assert.equal(off.getAttribute("aria-pressed"), "false");
   assert.equal(off.querySelector("ha-icon").icon, "mdi:calendar");
-  assert.ok(off.querySelector(".family-toggle-check"), "the check keeps its slot so selection never shifts layout");
   const busy = mount(togglePill({ label: "Schedule", pressed: true, pending: true, onClick: () => clicks++ })).querySelector("button");
   assert.equal(busy.disabled, false, "a disabled button would drop keyboard focus");
   assert.equal(busy.getAttribute("aria-disabled"), "true");
@@ -139,12 +140,41 @@ test("every tone resolves through one family alias chain that keeps HA theme ove
   assert.match(css, /\.family-toggle\[aria-pressed="true"\]/);
 });
 
-test("an unpressed toggle centres its label instead of reserving an invisible check", () => {
+test("a pressed toggle is tinted and outlined, and never gains a second icon", () => {
   const css = componentStyles.cssText;
-  // The check keeps its slot, so a card's own toggle padding can never make selection change width.
-  assert.match(css, /\.family-toggle\[aria-pressed="false"\] \.family-toggle-check\s*\{\s*visibility: hidden;/);
-  assert.doesNotMatch(css, /family-toggle-check\s*\{\s*display:\s*none/);
-  assert.doesNotMatch(css, /padding-inline: 29px/);
-  // Half of (22px check + 8px gap) moves the label to the visual centre without affecting layout.
-  assert.match(css, /\.family-toggle:where\(\[aria-pressed="false"\]:has\(> \.family-toggle-check\)\) > :where\(:not\(\.family-toggle-check\)\)\s*\{\s*translate: 15px 0;/);
+  assert.match(css, /\.family-toggle\[aria-pressed="true"\] \{[^}]*box-shadow: inset 0 0 0 1px var\(--family-accent-text\);[^}]*outline: 1px solid transparent/);
+  assert.match(css, /\.family-toggle\[aria-pressed="true"\]:focus-visible \{\s*outline: 3px solid var\(--primary-color\)/, "the forced-colours outline does not hide the focus ring");
+  assert.doesNotMatch(css, /family-toggle-check/);
+});
+
+test("a fact is a label and a value, and a button only when it leads somewhere", () => {
+  let opened = 0;
+  const plain = mount(factRow({ label: "Power", value: "0.9", unit: "kW" })).firstElementChild;
+  assert.equal(plain.localName, "div");
+  assert.equal(plain.textContent.replace(/\s+/g, " ").trim(), "Power0.9kW");
+  assert.equal(plain.querySelector("ha-icon"), null);
+  const link = mount(factRow({ label: "Power", value: "0.9", onClick: () => opened++, ariaLabel: "Power: 0.9 kW. Open details", hasPopup: "dialog" })).firstElementChild;
+  assert.equal(link.localName, "button");
+  assert.equal(link.getAttribute("aria-label"), "Power: 0.9 kW. Open details");
+  assert.equal(link.getAttribute("aria-haspopup"), "dialog");
+  assert.equal(link.lastElementChild.icon, "mdi:chevron-right");
+  link.click();
+  assert.equal(opened, 1);
+  const missing = mount(factRow({ label: "Filter service", value: "Not configured", unit: "days", missing: true })).firstElementChild;
+  assert.equal(missing.querySelector(".family-unavailable").textContent.trim(), "Not configured", "no unit after words");
+});
+
+test("a row's disc is tinted by tone, and filled like its tile while on", () => {
+  const disc = (options) => mount(rowDisc({ icon: "mdi:fan", ...options })).querySelector(".family-row-disc");
+  assert.equal(disc({}).dataset.tone, "neutral");
+  assert.equal(disc({ tone: "warning" }).dataset.tone, "warning");
+  const on = disc({ tone: "warning", on: true, activeTone: "active" });
+  assert.ok(on.classList.contains("on"));
+  assert.equal(on.dataset.deviceTone, "active");
+  assert.equal(on.dataset.tone, "neutral", "one colour at a time");
+  assert.equal(disc({ on: true }).dataset.deviceTone, "on");
+  assert.equal(disc({ on: false }).hasAttribute("data-device-tone"), false);
+  assert.equal(disc({ icon: undefined }), null);
+  for (const [tone, colour] of [["active", "--family-active"], ["heat", "--status-heat-color"]])
+    assert.match(familyStyles.cssText, new RegExp(`:is\\(\\.family-device-disc, \\.family-row-disc\\)\\.on\\[data-device-tone="${tone}"\\] \\{\\s*background: var\\(${colour}`));
 });

@@ -25,9 +25,9 @@ Compose `designTokens`, `familyStyles`, `componentStyles`, `headerStyles`,
 `telemetryStyles`, `dialogStyles`, `glowStyles`, `controlStyles`, `fieldStyles`,
 `tileStyles` in Lit `static styles` (or use each `.cssText` in a vanilla panel).
 
-Templates: `metricTile`, `navigationTiles`, `deviceTile`, `telemetry`, `actionPill`,
-`togglePill`, `levelMeter`, `stateChip`, `notice`, `asyncState`, `disclosure`, `uiIcon`,
-`tileGlow`, `renderFamilyDialog`, `pendingIndicator`, `valueStepper`, `rangeControl`,
+Templates: `metricTile`, `actionTile`, `navigationTiles`, `navigationTile`, `deviceTile`, `telemetry`,
+`actionPill`, `togglePill`, `levelMeter`, `stateChip`, `notice`, `asyncState`, `disclosure`, `factRow`,
+`rowDisc`, `uiIcon`, `tileGlow`, `renderFamilyDialog`, `pendingIndicator`, `valueStepper`, `rangeControl`,
 `controlRow`, `segmentedControl`, `switchRow`, `navigationRow`. All templates remain in the consumer's
 shadow root. Values are escaped by Lit. Actions receive callbacks; no component
 calls a Home Assistant service itself. `showEntityMoreInfo` is a small native HA
@@ -53,11 +53,34 @@ ${navigationTiles({ label: "Printer sections", items: [
 
 - **`.family-tile-grid`** puts three tiles in a row. What is left over shares rows in halves (4 is 2 + 2, 5 is 3 + 2, 7 is 3 + 2 + 2), and a single tile is full width. Give it only small tiles as direct children, and put neighbouring small groups into one grid. Full width is for the main thing on the card, notices, list items and `navigationRow`.
 - **`metricTile({ label, shortLabel, value, unit, icon, available, note, tone, status, on, activeTone, onClick, hasPopup, ariaLabel, className })`** is a complete tile: a button with `onClick`, otherwise a plain box. The label is small and the value stands out. `tone` tints the disc of a reading that is good or bad, and `status` says the same in words. `on` fills the disc with `activeTone`, for something that works now. `note` is a line under the value. `shortLabel` shows on tiles up to 135px. `available: false` shows Unavailable and never a last known value.
-- **`navigationTiles({ label, items: [{ id, label, icon, onClick, secondary, hasPopup, pending, disabled }] })`** is the card's pages and short actions in a grid of their own. `id` becomes `data-nav`. `hasPopup: false` for an action that opens nothing.
-- **`telemetry({ label, items: [{ label, value, icon, on, missing, onClick, ariaLabel }], columns })`** is for small readings inside a larger tile, like the weather tile in Space Hub: a bare icon left of the label and value, on a faint face.
+  Without `value` it is a reading the device does not have, with the reason in `note` ("Not configured"): quiet, while `available: false` is a fault with the red alert disc. `disc` replaces the icon's disc by the card's own, such as "L1" or a spool's colour; give it the class `family-device-disc`
+- **`actionTile({ label, icon, state, pressed, on, tone, pending, pendingLabel, disabled, unavailable, hasPopup, ariaLabel, title, id, onClick })`** is an action, a switch or one of a few choices, with its glow. `pressed` is for a switch or a choice (`aria-pressed`), `on` for something at work whose press does something else. While `pending` it ignores a press and keeps the focus. `id` becomes `data-action`
+- **`navigationTiles({ label, items: [{ id, label, icon, onClick, secondary, hasPopup, pending, disabled, ariaLabel, title }] })`** is the card's pages in a grid of their own. `id` becomes `data-nav`. `navigationTile(item)` is one of them, for a grid it shares with other tiles; give that grid `role="group"` and a name, because a command does not belong in a navigation landmark
+- **`telemetry({ label, items: [{ label, value, icon, on, activeTone, missing, onClick, ariaLabel }], columns })`** is for small readings inside a larger tile, like the weather tile in Space Hub: a bare icon left of the label and value, on a faint face.
 - The icon is never above the text or on the right. On the right there may be a switch, a stepper, a number, or the chevron of a row.
-- **Header**: `.family-brand` is Space Hub's room disc (56px, glyph 36px). `.family-brand.on` lights it while the device works; `--family-brand-fill` is its colour (default `--family-active`). Put a `stateChip` next to the title.
-- `disclosure({ icon })` and `controlRow({ icon, tone })` draw their icon in the row disc (`controlStyles`).
+- **Header**: `.family-brand` is Space Hub's room disc (56px, glyph 36px). `.family-brand.on` lights it while the device works; `--family-brand-fill` is its colour (default `--family-active`). `.family-title-row` holds the title and a `stateChip` next to it.
+- **Main tile**: its disc is `family-device-disc large` (52px, glyph 30px). While the device works the tile has the class `on` (`.family-surface.on`, the brighter face) together with its glow.
+
+**A dialog page** is a column of tile grids and groups, 8px apart:
+
+```ts
+html`<section class="family-surface family-group"><h3>Fans</h3>
+  ${rangeControl({ icon: "mdi:fan", on: speed > 0, activeTone: "active", label: "Part cooling", value: speed, valueText: `${speed}%`, onChange: setFan })}
+  ${controlRow({ icon: "mdi:clock-start", label: "Quiet hours begin", for: "begin", control: html`<input id="begin" class="family-input" type="time">` })}
+</section>
+<section class="family-surface family-group"><div class="family-facts">
+  ${factRow({ label: "Compressor input", value: "0.7", unit: "kW" })}
+  ${factRow({ label: "Filter service", value: "Not configured", missing: true })}
+</div></section>
+<p class="family-hint">Whole-circuit input includes auxiliaries.</p>
+${disclosure({ label: "Recent decisions", icon: "mdi:history", expanded, onToggle, content })}`;
+```
+
+- **`.family-group`** is one tile face for settings, facts or text, with an optional `h2` or `h3`. Settings in it have no lines between them; every setting has its disc.
+- **`factRow({ label, value, unit, missing, onClick, ariaLabel, hasPopup, className })`** in `.family-facts` is a plain fact: label, value at the end, a hairline between two. No icon and no accent colour. With `onClick` it is a button with a chevron.
+- **`disclosure({ label, secondary, icon, tone, summary, expanded, onToggle, content, surface, className })`** is a `navigationRow` that opens in place, with a face of its own unless `surface: false`.
+- **`.family-hint`** is an explanation under its group: 12px, muted, on the left. It is not a dialog footer; a footer is for buttons.
+- Every row takes `icon`, `tone` (tints the disc) and `on` with `activeTone` (fills it like the tile of the same thing). `rowDisc({ icon, tone, on, activeTone })` is that disc for a row of the card's own.
 
 **Removed in 2.0.0**, so a card changes its code when it moves from 1.x:
 
@@ -66,6 +89,9 @@ ${navigationTiles({ label: "Printer sections", items: [
 | `metricStyles`, `.family-metrics`, `.family-metric*` | `tileStyles`, `.family-tile-grid`, `metricTile` |
 | `navigationStyles`, the look of `.family-navigation` | `navigationTiles` |
 | `--family-metric-*` | `--family-device-value-size`, `--tile-h` |
+| The check of a pressed `togglePill` (`.family-toggle-check`) | Nothing: the pill is tinted and outlined like a segment |
+| `.family-disclosure-label`, and the wrapper a card put around `disclosure` | `disclosure` has its own face |
+| `--family-telemetry-on` | `activeTone: "heat"` on the item |
 
 `metricTile` keeps its name; its icon is now in a disc on the left, and it needs `tileStyles`. A string-rendering card (SmartEVSE) writes the same markup:
 
@@ -260,7 +286,7 @@ Every `data-tone` resolves through one chain defined in `familyStyles`: `--famil
 - `notice({tone, title, message, icon, body, action, actions, role})` shows the tone's severity icon (`TONE_ICONS`) unless `icon: false`, an optional bold title, extra body content and several recovery actions. Errors default to `role="alert"`, everything else to `status`.
 - `asyncState({state: "loading" | "empty" | "error", message, onRetry, retryLabel, retrying})` keeps loading, `No activity yet` and `Could not load activity` distinct, with one retry action.
 - `actionPill` adds `emphasis: "primary" | "secondary" | "quiet" | "destructive"` (the `primary`/`destructive` booleans still work), `ariaLabel`, `hasPopup`, `className` and `initialFocus`, which marks Cancel in a destructive confirmation as the dialog's first focus.
-- `togglePill({label, pressed, onClick, icon})` is an enabled/selected pill with `aria-pressed`; it keeps its icon and shows a trailing check when pressed, without shifting layout. Unpressed, the check keeps its slot and the label is shifted visually so it reads centred, whatever padding the card sets (1.5.0); a left-aligned option list resets that with `translate: none` on the pill's children. String-template cards copy the markup: `class="family-action family-toggle"`, `aria-pressed`, a label `<span>` and a trailing `<ha-icon class="family-toggle-check">` as a direct child.
+- `togglePill({label, pressed, onClick, icon})` is an enabled/selected pill with `aria-pressed`; it keeps its icon, and pressed it is tinted and outlined like the current choice of `segmentedControl` (2.0.0; before, a check appeared on the right). String-template cards copy the markup: `class="family-action family-toggle"`, `aria-pressed`, an optional `<ha-icon>` and a label `<span>`.
 - `stateChip` adds `ariaLabel` (e.g. "Front left door open"; the secondary line is appended to the spoken name), a quieter `secondary` line, `hasPopup` and `className`. `tone: "unavailable"` renders an outlined chip in the unavailable text colour.
 
 ### Formatting and unavailable values (1.4.0)
@@ -276,8 +302,8 @@ Every `data-tone` resolves through one chain defined in `familyStyles`: `--famil
 For cards that change a device value. All three are templates: the card owns bounds, validation, commands, readback and confirmation.
 
 - `valueStepper({ label, value, unit, onStep, canDecrease, canIncrease, disabled, pending, field })`: minus, value, plus in one pill with 44px buttons. `label` names the group and both buttons. `field: { value, min, max, step, onInput, onChange }` replaces the read-only value with a number field; entries are clamped on change, and an empty or invalid entry restores the current value instead of reporting zero. `onInput` reports unclamped typing for a local draft. A render with an unchanged value keeps what is being typed.
-- `rangeControl({ label, value, min, max, step, valueText, disabled, pending, onInput, onChange })`: labelled slider. `onInput` runs while dragging and is for a local draft only; `onChange` runs once per gesture, so send the command there. While `pending` it ignores input but keeps keyboard focus.
-- `controlRow({ label, secondary, icon, tone, control })`: icon disc, name and reading at the start, control at the end; wraps on narrow cards.
+- `rangeControl({ label, icon, tone, on, activeTone, value, min, max, step, valueText, disabled, pending, onInput, onChange })`: labelled slider with the track of `levelMeter` (2.0.0). `--family-range-color` is the colour of its fill and thumb. `onInput` runs while dragging and is for a local draft only; `onChange` runs once per gesture, so send the command there. While `pending` it ignores input but keeps keyboard focus.
+- `controlRow({ label, secondary, icon, tone, on, activeTone, for, control })`: icon disc, name and reading at the start, control at the end; wraps on narrow cards. `for` is the id of the one field in `control`: the disc and the name become its label.
 
 Add `controlStyles` next to `componentStyles`.
 
@@ -285,7 +311,7 @@ Add `controlStyles` next to `componentStyles`.
 
 `segmentedControl`, `switchRow` and `navigationRow` ship in `controlStyles`; the form fields are classes in `fieldStyles`. The card owns the value, the command and its confirmation. All targets are at least 44px and follow the text direction.
 
-**`segmentedControl({ label, options, value, onChange, disabled, pending, className })`**: one choice out of a few.
+**`segmentedControl({ label, options, value, onChange, disabled, pending, activation, className })`**: one choice out of a few.
 
 ```ts
 controlRow({ label: "Nozzle in use", control: segmentedControl({
@@ -297,7 +323,7 @@ controlRow({ label: "Nozzle in use", control: segmentedControl({
 }) })
 ```
 
-- A radio group: Tab enters at the current choice, and arrow keys move **and choose**, as with native radio buttons. `onChange` runs only for another choice. Where a choice moves a device and has more than two options, keep it as a draft with a Set button or confirm it, because the arrows pass through every option.
+- A radio group: Tab enters at the current choice, and arrow keys move **and choose**, as with native radio buttons. `onChange` runs only for another choice. Where a choice commands a device at once, pass `activation: "manual"`: an arrow key then only moves the focus, and Enter, Space or a click chooses. Otherwise a stray arrow key sends a command.
 - `value` and the options may be strings or numbers. A `value` that is not an option selects nothing.
 - `pending`: pass the requested value to mark its segment while `value` stays what the device reports, or `true` to mark the current one. Input is ignored and focus stays.
 - An option with `disabled` and `reason` shows the reason under the control ("Right: blocked"; one line per reason) and reads it out. `warning` marks an option that still works with a dot, e.g. a source that is not updating.
@@ -305,9 +331,9 @@ controlRow({ label: "Nozzle in use", control: segmentedControl({
 - Alone it fills its parent; in a `controlRow` it is as wide as its labels.
 - Hooks: `--family-segmented-radius` (the tile radius; `999px` for a pill next to a stepper) and `--family-segmented-ring`, the outline of the current choice. Space Hub's own picker is this control with `--family-segmented-ring: color-mix(in srgb, var(--primary-color) 28%, transparent)`.
 
-**`switchRow({ label, secondary, icon, checked, onChange, disabled, pending, surface, className })`**: a setting that is on or off. The whole row is the `role="switch"` and `onChange` receives the opposite of `checked`. `pending` turns the thumb into the busy marker without dropping focus. Put the reason for `disabled` in `secondary`, which stays readable. `surface: true` makes the row a tile of its own; by default it sits in one. Hooks: `--family-switch-width` (44px) and `--family-switch-height` (26px).
+**`switchRow({ label, secondary, icon, ariaLabel, checked, onChange, disabled, pending, surface, className })`**: a setting that is on or off. The whole row is the `role="switch"` and `onChange` receives the opposite of `checked`. `pending` turns the thumb into the busy marker without dropping focus. Put the reason for `disabled` in `secondary`, which stays readable. `surface: true` makes the row a tile of its own; by default it sits in one. Hooks: `--family-switch-width` (44px) and `--family-switch-height` (26px).
 
-**`navigationRow({ label, secondary, icon, tone, trailing, onClick, hasPopup, ariaLabel, disabled, surface, className })`**: opens a page of the card's dialog. It is a tile with a chevron and `aria-haspopup="dialog"`; `hasPopup: false` for a row that leads elsewhere, `surface: false` for a row inside a tile. `tone` tints the icon disc, `trailing` is a value or a small chart before the chevron. `onClick` gets the event, so focus returns to the row: `onClick: (event) => this.flow.open("details", event.currentTarget as HTMLElement)`.
+**`navigationRow({ id, label, secondary, icon, tone, on, activeTone, trailing, onClick, hasPopup, ariaLabel, disabled, surface, className })`**: opens a page of the card's dialog. It is a tile with a chevron and `aria-haspopup="dialog"`; `hasPopup: false` for a row that leads elsewhere, `surface: false` for a row inside a tile. `tone` tints the icon disc, `trailing` is a value or a small chart before the chevron. `onClick` gets the event, so focus returns to the row: `onClick: (event) => this.flow.open("details", event.currentTarget as HTMLElement)`.
 
 Both rows take `--family-row-disc-size` (36px) and `--family-row-icon-size` (20px). A card that renders strings (SmartEVSE) copies the markup:
 
@@ -319,7 +345,7 @@ Both rows take `--family-row-disc-size` (36px) and `--family-row-icon-size` (20p
 </button>
 ```
 
-**Fields**: `.family-input` for text, number and search inputs and textareas, `.family-field` for a label above one, `.family-search` for the icon and the clear button, `.family-check` for a checkbox row. 16px text (no zoom on iOS) and the family focus ring.
+**Fields**: `.family-input` for text, number, time and search inputs, textareas and selects (with an arrow in the theme's colour, 12px from the edge), `.family-field` for a label above one, `.family-search` for the icon and the clear button, `.family-check` for a checkbox row, with a box in the family's look. 16px text (no zoom on iOS) and the family focus ring.
 
 ```ts
 html`<label class="family-field">Name<input class="family-input" type="text"><small>Shown on the tray.</small></label>
@@ -349,7 +375,7 @@ The Space Hub 2.5 tile look. Since 1.14.0 its tokens are the family defaults in 
 
 `--family-tile` (chart panels, surfaces) is the same face. Tiles are flat: `--tile-shadow-default` and `--tile-shadow-hover` are `none`, and only a glow surrounds a tile. Tinted chips are translucent, so they read the same on the card and on a tile. Adopting 1.14.0 therefore restyles a card without a code change; compare it before and after.
 
-`deviceTile({ name, shortName, icon, on, tone, state, value, unit, status, body, readings, pending, unavailable, controlUnavailable, className, style })` renders the **contents** of a tile: icon disc, name with state, and up to two readings. `metricTile` and `navigationTiles` are made of it.
+`deviceTile({ name, shortName, icon, disc, on, tone, state, value, unit, status, body, readings, pending, unavailable, controlUnavailable, className, style })` renders the **contents** of a tile: icon disc, name with state, and up to two readings. `metricTile` and `navigationTiles` are made of it.
 
 - The icon is always left of the name. By the tile's own width: above 210px the readings are on the right; to 210px they go under the state; to 135px (three across a phone) the disc is 28px and the text is centred in the space beside it; to 104px the disc is 24px.
 - `tone` is the fill while on: `on` (amber), `power` (green, metered plug), `alert` (red, an open lock or gate), `heat` (orange, a heater), `active` (blue, work in progress; both 2.0.0). `GLOW_COLORS[tone]` is the glow of the same colour.
