@@ -667,7 +667,8 @@ export const controlStyles = css`
     font-size: 12px;
     line-height: 1.5;
   }
-  .family-segment:focus-visible {
+  /* Two classes: inside a dialog its own ring lies outside the button, where the scrolling track would cut it. */
+  .family-segmented .family-segment:focus-visible {
     outline: 3px solid var(--primary-color);
     outline-offset: -3px;
   }

@@ -201,12 +201,12 @@ export function metricTile(options: MetricTileOptions): TemplateResult {
     ? html`<button
         type="button"
         class=${classes}
-        title=${ifDefined(options.status)}
+        title=${ifDefined(missing ? undefined : options.status)}
         aria-label=${ifDefined(options.ariaLabel)}
         aria-haspopup=${ifDefined(options.hasPopup)}
         @click=${options.onClick}
       >${content}</button>`
-    : html`<div class=${classes} title=${ifDefined(options.status)}>${content}</div>`;
+    : html`<div class=${classes} title=${ifDefined(missing ? undefined : options.status)}>${content}</div>`;
 }
 
 interface FaceOptions {
@@ -385,7 +385,10 @@ export const tileStyles = css`
     outline: 1px solid transparent;
     outline-offset: -1px;
   }
-  .family-device-face.chosen .family-device-state { color: var(--family-muted-active); }
+  .family-device-face.chosen .family-device-state,
+  .family-device-face.chosen .family-device-readings,
+  .family-device-face.chosen .reading .family-device-name,
+  .family-device-face.chosen .family-device-value small { color: var(--family-muted-active); }
   /* Only the contents fade: a see-through face would show a neighbour's glow. */
   .family-device-face:disabled { cursor: default; opacity: 1; }
   .family-device-face:disabled:not([aria-busy="true"]) > .family-device-tile:not(:has(.family-device-disc.unavailable)) { opacity: 0.45; }

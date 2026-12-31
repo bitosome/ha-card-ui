@@ -96,7 +96,7 @@ ${disclosure({ label: "Recent decisions", icon: "mdi:history", expanded, onToggl
 | `.family-disclosure-label`, and the wrapper a card put around `disclosure` | `disclosure` has its own face |
 | `--family-telemetry-on` | `activeTone: "heat"` on the item |
 
-`metricTile` keeps its name; its icon is now in a disc on the left, and it needs `tileStyles`. A string-rendering card (SmartEVSE) writes the same markup:
+`metricTile` keeps its name; its icon is now in a disc on the left, and it needs `tileStyles`. `disclosure`, and `factRow` with `onClick`, need `controlStyles` next to `componentStyles`. A string-rendering card (SmartEVSE) writes the same markup:
 
 ```html
 <nav class="family-navigation family-tile-grid" aria-label="Charger sections">

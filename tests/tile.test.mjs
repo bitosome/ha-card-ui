@@ -182,6 +182,7 @@ test("a missing reading says so, without its value or a healthy tint", () => {
   assert.equal(tile.classList.contains("on"), false);
   assert.ok(tile.querySelector(".family-device-disc.unavailable"));
   assert.equal(tile.querySelector(".family-device-disc").hasAttribute("data-tone"), false);
+  assert.equal(tile.title, "", "nor is it called healthy in the tooltip");
 });
 
 test("the pages of a card are tiles of the same grid", () => {
@@ -314,4 +315,7 @@ test("the one picked out of a few is tinted and outlined, also in high contrast"
   assert.match(rule, /background: color-mix\(in srgb, var\(--primary-color\)/);
   assert.match(rule, /outline: 1px solid transparent;/);
   assert.ok(css.indexOf(".family-device-face.chosen {") < css.indexOf(".family-device-face:focus-visible {"), "the focus ring wins");
+  for (const part of [".family-device-state", ".family-device-readings", ".reading .family-device-name", ".family-device-value small"]) {
+    assert.match(css, new RegExp(`\\.family-device-face\\.chosen ${part.replaceAll(".", "\\.")}[,\\s][^}]*color: var\\(--family-muted-active\\);`), `${part} is readable on the tint`);
+  }
 });

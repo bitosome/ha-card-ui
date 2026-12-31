@@ -375,3 +375,7 @@ test("fields are 44px high with 16px text, a focus ring and hooks for a card's o
   for (const hook of ["background", "border", "radius"]) assert.match(css, new RegExp(`var\\(--family-field-${hook}, `));
   assert.match(css, /padding-inline-start: 38px/);
 });
+
+test("the focus ring of a segment stays inside it in a dialog too, where the track would cut it", () => {
+  assert.match(controlStyles.cssText, /\.family-segmented \.family-segment:focus-visible \{\s*outline: 3px solid var\(--primary-color\);\s*outline-offset: -3px;/);
+});
