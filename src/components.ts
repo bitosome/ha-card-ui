@@ -646,6 +646,8 @@ export const componentStyles = css`
   }
   /* The name of a grid of tiles in a dialog, in line with the text of a group. */
   .family-section-title {
+    position: relative;
+    z-index: 1;
     margin: 0;
     padding-inline: 12px;
     font-size: 13px;
