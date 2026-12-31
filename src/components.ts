@@ -591,14 +591,15 @@ export const componentStyles = css`
     color: var(--secondary-text-color);
     overflow-wrap: anywhere;
   }
+  /* A number and its unit stay whole, the label wraps instead. Only a word longer than its share breaks. */
   .family-fact-value {
     flex: 0 1 auto;
-    min-width: 0;
+    min-width: auto;
     max-width: 62%;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     text-align: end;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
   .family-fact-value.family-unavailable {
     font-weight: 400;

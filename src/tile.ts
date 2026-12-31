@@ -404,8 +404,8 @@ export const tileStyles = css`
     box-sizing: border-box;
     text-align: start;
   }
-  /* Without readings the text, or a bar in it, goes to the edge. */
-  .family-device-text:last-child:not(:first-child) { grid-column: 2 / -1; }
+  /* Without readings the text, or a bar in it, goes to the edge, and a long word breaks there. */
+  .family-device-layout:has(> .family-device-text:last-child:not(:first-child)) { grid-template-columns: auto minmax(0, 1fr); }
 
   .family-device-disc {
     --disc: min(max(36px, calc(var(--family-device-icon-size, 20px) * 1.5)), calc(var(--tile-h, 60px) - 16px));

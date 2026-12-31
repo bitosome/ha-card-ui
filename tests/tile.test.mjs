@@ -6,7 +6,7 @@ for (const key of ["window", "document", "Document", "HTMLElement", "Element", "
   Object.defineProperty(globalThis, key, { value: window[key], configurable: true });
 }
 const { render, html } = await import("lit");
-const { deviceTile, mainReading, metricTile, actionTile, navigationTile, navigationTiles, telemetry, disclosure, headerStyles, telemetryStyles, tileStyles, buildGlow, GLOW_COLORS, familyStyles, DESIGN_TOKENS_CSS, entityStateText, humanizeState, isEntityUnavailable, isPlainOnOff } = await import("../dist/index.js");
+const { componentStyles, deviceTile, mainReading, metricTile, actionTile, navigationTile, navigationTiles, telemetry, disclosure, headerStyles, telemetryStyles, tileStyles, buildGlow, GLOW_COLORS, familyStyles, DESIGN_TOKENS_CSS, entityStateText, humanizeState, isEntityUnavailable, isPlainOnOff } = await import("../dist/index.js");
 
 const mount = (options) => {
   const container = document.createElement("div");
@@ -297,4 +297,14 @@ test("the main reading of a card has its label above and its unit beside the val
   assert.ok(missing.classList.contains("family-unavailable"));
   assert.equal(text(missing), "Unavailable", "no unit without a value");
   assert.equal(text(draw(mainReading({ value: "42", unit: "%", missing: "Unknown" })).firstElementChild), "42%");
+});
+
+test("a long word in a name or a value breaks inside its own space", () => {
+  // The text column of a tile without readings may shrink below its longest word, which then breaks.
+  assert.match(css, /\.family-device-layout:has\(> \.family-device-text:last-child:not\(:first-child\)\) \{ grid-template-columns: auto minmax\(0, 1fr\); \}/);
+  // A fact's value keeps "0.86 kW" whole and still breaks an id that is longer than its share of the row.
+  const fact = familyStyles.cssText.concat(componentStyles.cssText).match(/\n  \.family-fact-value \{([^}]*)\}/)[1];
+  assert.match(fact, /min-width: auto;/);
+  assert.match(fact, /max-width: 62%;/);
+  assert.match(fact, /overflow-wrap: break-word;/);
 });
