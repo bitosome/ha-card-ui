@@ -308,3 +308,10 @@ test("a long word in a name or a value breaks inside its own space", () => {
   assert.match(fact, /max-width: 62%;/);
   assert.match(fact, /overflow-wrap: break-word;/);
 });
+
+test("the one picked out of a few is tinted and outlined, also in high contrast", () => {
+  const rule = css.match(/\n  \.family-device-face\.chosen \{([^}]*)\}/)[1];
+  assert.match(rule, /background: color-mix\(in srgb, var\(--primary-color\)/);
+  assert.match(rule, /outline: 1px solid transparent;/);
+  assert.ok(css.indexOf(".family-device-face.chosen {") < css.indexOf(".family-device-face:focus-visible {"), "the focus ring wins");
+});

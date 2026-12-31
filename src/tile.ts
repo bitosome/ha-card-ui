@@ -378,6 +378,14 @@ export const tileStyles = css`
   .family-device-face.on .family-device-readings,
   .family-device-face.on .reading .family-device-name,
   .family-device-face.on .family-device-value small { color: var(--family-muted-active); }
+  /* The one picked out of a few, when nothing is on or at work: the tint and outline of a pressed toggle, and no glow. */
+  .family-device-face.chosen {
+    background: color-mix(in srgb, var(--primary-color) 16%, var(--tile-face));
+    box-shadow: inset 0 0 0 1px var(--family-accent-text);
+    outline: 1px solid transparent;
+    outline-offset: -1px;
+  }
+  .family-device-face.chosen .family-device-state { color: var(--family-muted-active); }
   /* Only the contents fade: a see-through face would show a neighbour's glow. */
   .family-device-face:disabled { cursor: default; opacity: 1; }
   .family-device-face:disabled:not([aria-busy="true"]) > .family-device-tile:not(:has(.family-device-disc.unavailable)) { opacity: 0.45; }
