@@ -649,7 +649,7 @@ export const componentStyles = css`
     position: relative;
     z-index: 1;
     margin: 0;
-    padding-inline: 12px;
+    padding: 6px 12px 0;
     font-size: 13px;
     font-weight: 600;
     line-height: 1.4;

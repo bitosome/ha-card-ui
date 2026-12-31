@@ -178,3 +178,33 @@ test("a row's disc is tinted by tone, and filled like its tile while on", () => 
   for (const [tone, colour] of [["active", "--family-active"], ["heat", "--status-heat-color"]])
     assert.match(familyStyles.cssText, new RegExp(`:is\\(\\.family-device-disc, \\.family-row-disc\\)\\.on\\[data-device-tone="${tone}"\\] \\{\\s*background: var\\(${colour}`));
 });
+
+test("the tones used as words are readable on a resting tile in every usual theme", () => {
+  const css = String(familyStyles);
+  const rgb = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  const mix = (a, b, share) => a.map((value, i) => value * share + b[i] * (1 - share));
+  const light = (color) => {
+    const [r, g, b] = color.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a, b) => {
+    const [high, low] = [light(a), light(b)].sort((x, y) => y - x);
+    return (high + 0.05) / (low + 0.05);
+  };
+  const fixed = { active: "#42a5f5", heat: "#ff7043", caution: "#ffca28" };
+  const themes = {
+    owner: { card: "#303446", text: "#c6d0f5", accent: "#ca9ee6", success: "#a6d189", warning: "#ef9f76", error: "#e78284" },
+    light: { card: "#ffffff", text: "#212121", accent: "#03a9f4", success: "#43a047", warning: "#ffa600", error: "#db4437" },
+    dark: { card: "#1c1c1c", text: "#e1e1e1", accent: "#03a9f4", success: "#43a047", warning: "#ffa600", error: "#db4437" },
+  };
+  for (const [name, theme] of Object.entries(themes)) {
+    const text = rgb(theme.text);
+    const face = mix(text, rgb(theme.card), 0.09);
+    for (const tone of ["accent", "active", "heat", "success", "caution", "warning", "error"]) {
+      const share = css.match(new RegExp(`--family-${tone}-text: color-mix\\(in srgb, .+ (\\d+)%, var\\(--primary-text-color\\)\\)`));
+      assert.ok(share, `no --family-${tone}-text`);
+      const ratio = contrast(mix(rgb(theme[tone] ?? fixed[tone]), text, share[1] / 100), face);
+      assert.ok(ratio >= 4.5, `${tone} in the ${name} theme is ${ratio.toFixed(2)}:1`);
+    }
+  }
+});
