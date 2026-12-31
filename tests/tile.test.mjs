@@ -6,7 +6,7 @@ for (const key of ["window", "document", "Document", "HTMLElement", "Element", "
   Object.defineProperty(globalThis, key, { value: window[key], configurable: true });
 }
 const { render, html } = await import("lit");
-const { deviceTile, metricTile, actionTile, navigationTile, navigationTiles, telemetry, disclosure, headerStyles, telemetryStyles, tileStyles, buildGlow, GLOW_COLORS, familyStyles, DESIGN_TOKENS_CSS, entityStateText, humanizeState, isEntityUnavailable, isPlainOnOff } = await import("../dist/index.js");
+const { deviceTile, mainReading, metricTile, actionTile, navigationTile, navigationTiles, telemetry, disclosure, headerStyles, telemetryStyles, tileStyles, buildGlow, GLOW_COLORS, familyStyles, DESIGN_TOKENS_CSS, entityStateText, humanizeState, isEntityUnavailable, isPlainOnOff } = await import("../dist/index.js");
 
 const mount = (options) => {
   const container = document.createElement("div");
@@ -287,4 +287,14 @@ test("the header's disc lights up while the device works, and a disclosure has i
   assert.equal(inside.classList.contains("family-surface"), false);
   assert.equal(text(inside.querySelector("small")), "7 today");
   assert.equal(text(inside.querySelector(".family-disclosure-content")), "entries");
+});
+
+test("the main reading of a card has its label above and its unit beside the value", () => {
+  const reading = draw(mainReading({ label: "Fan setting", value: "30", unit: "%" })).firstElementChild;
+  assert.deepEqual([...reading.children].map((part) => part.className), ["family-main-label", "family-main-value"]);
+  assert.equal(text(reading.querySelector(".family-main-value small")), "%");
+  const missing = draw(mainReading({ label: "Inside", unit: "°C" })).querySelector(".family-main-value");
+  assert.ok(missing.classList.contains("family-unavailable"));
+  assert.equal(text(missing), "Unavailable", "no unit without a value");
+  assert.equal(text(draw(mainReading({ value: "42", unit: "%", missing: "Unknown" })).firstElementChild), "42%");
 });

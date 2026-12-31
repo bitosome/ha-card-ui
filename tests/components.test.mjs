@@ -151,7 +151,7 @@ test("a fact is a label and a value, and a button only when it leads somewhere",
   let opened = 0;
   const plain = mount(factRow({ label: "Power", value: "0.9", unit: "kW" })).firstElementChild;
   assert.equal(plain.localName, "div");
-  assert.equal(plain.textContent.replace(/\s+/g, " ").trim(), "Power0.9kW");
+  assert.equal(plain.textContent.replace(/\s+/g, " ").trim(), "Power0.9 kW", "a space, so it is read as two words");
   assert.equal(plain.querySelector("ha-icon"), null);
   const link = mount(factRow({ label: "Power", value: "0.9", onClick: () => opened++, ariaLabel: "Power: 0.9 kW. Open details", hasPopup: "dialog" })).firstElementChild;
   assert.equal(link.localName, "button");

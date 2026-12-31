@@ -59,7 +59,7 @@ ${navigationTiles({ label: "Printer sections", items: [
 - **`telemetry({ label, items: [{ label, value, icon, on, activeTone, missing, onClick, ariaLabel }], columns })`** is for small readings inside a larger tile, like the weather tile in Space Hub: a bare icon left of the label and value, on a faint face.
 - The icon is never above the text or on the right. On the right there may be a switch, a stepper, a number, or the chevron of a row.
 - **Header**: `.family-brand` is Space Hub's room disc (56px, glyph 36px). `.family-brand.on` lights it while the device works; `--family-brand-fill` is its colour (default `--family-active`). `.family-title-row` holds the title and a `stateChip` next to it.
-- **Main tile**: its disc is `family-device-disc large` (52px, glyph 30px). While the device works the tile has the class `on` (`.family-surface.on`, the brighter face) together with its glow.
+- **Main tile**: its disc is `family-device-disc large` (52px, glyph 30px), 12px before `mainReading({ label, value, unit, missing })`: a small label and a large value in the text colour (38px, unit 18px). Without `value` it says Unavailable at a calm size. String cards copy the markup: `.family-main-reading > .family-main-label + strong.family-main-value > small`. The colour of a state belongs to the disc, the bar and the glow, not to the number. While the device works the tile has the class `on` (`.family-surface.on`, the brighter face) together with its glow.
 
 **A dialog page** is a column of tile grids and groups, 8px apart:
 
@@ -77,8 +77,10 @@ ${disclosure({ label: "Recent decisions", icon: "mdi:history", expanded, onToggl
 ```
 
 - **`.family-group`** is one tile face for settings, facts or text, with an optional `h2` or `h3`. Settings in it have no lines between them; every setting has its disc.
-- **`factRow({ label, value, unit, missing, onClick, ariaLabel, hasPopup, className })`** in `.family-facts` is a plain fact: label, value at the end, a hairline between two. No icon and no accent colour. With `onClick` it is a button with a chevron.
+- **`factRow({ label, value, unit, missing, onClick, ariaLabel, hasPopup, className })`** in `.family-facts` is a plain fact: label, value at the end, a hairline between two. No icon and no accent colour. With `onClick` it is a button with a chevron, and the values of the plain facts in the same list end where its value ends.
 - **`disclosure({ label, secondary, icon, tone, summary, expanded, onToggle, content, surface, className })`** is a `navigationRow` that opens in place, with a face of its own unless `surface: false`.
+- **`.family-section-title`** names a grid of tiles in a dialog, in line with the text of a group.
+- **`.family-message`** is what a confirmation asks or explains (14px, no face). Its buttons are the footer, with `footerLayout: "equal"`. The flow's own "Discard unsaved changes?" page looks the same.
 - **`.family-hint`** is an explanation under its group: 12px, muted, on the left. It is not a dialog footer; a footer is for buttons.
 - Every row takes `icon`, `tone` (tints the disc) and `on` with `activeTone` (fills it like the tile of the same thing). `rowDisc({ icon, tone, on, activeTone })` is that disc for a row of the card's own.
 
@@ -323,6 +325,7 @@ controlRow({ label: "Nozzle in use", control: segmentedControl({
 }) })
 ```
 
+- An option takes `ariaLabel` when its visible word lacks context.
 - A radio group: Tab enters at the current choice, and arrow keys move **and choose**, as with native radio buttons. `onChange` runs only for another choice. Where a choice commands a device at once, pass `activation: "manual"`: an arrow key then only moves the focus, and Enter, Space or a click chooses. Otherwise a stray arrow key sends a command.
 - `value` and the options may be strings or numbers. A `value` that is not an option selects nothing.
 - `pending`: pass the requested value to mark its segment while `value` stays what the device reports, or `true` to mark the current one. Input is ignored and focus stays.
@@ -345,7 +348,7 @@ Both rows take `--family-row-disc-size` (36px) and `--family-row-icon-size` (20p
 </button>
 ```
 
-**Fields**: `.family-input` for text, number, time and search inputs, textareas and selects (with an arrow in the theme's colour, 12px from the edge), `.family-field` for a label above one, `.family-search` for the icon and the clear button, `.family-check` for a checkbox row, with a box in the family's look. 16px text (no zoom on iOS) and the family focus ring.
+**Fields**: `.family-input` for text, number, time and search inputs, textareas and selects (with an arrow in the theme's colour, 12px from the edge), `.family-field` for a label above one, `.family-search` for the icon and the clear button, `.family-unit-field` around a field and its unit (`<span class="family-unit-field"><input class="family-input" type="number"><span>min</span></span>`; `--unit-length` for a unit longer than four characters), `.family-check` for a checkbox row, with a box in the family's look. 16px text (no zoom on iOS) and the family focus ring.
 
 ```ts
 html`<label class="family-field">Name<input class="family-input" type="text"><small>Shown on the tray.</small></label>

@@ -174,6 +174,8 @@ export function controlRow(options: RowDiscOptions & {
 export interface SegmentedOption<T extends string | number = string> {
   value: T;
   label: string;
+  /** Accessible name when the visible word lacks context, e.g. "Edit home curve". */
+  ariaLabel?: string;
   disabled?: boolean;
   /** Why it is disabled: shown under the control and read out with the option. */
   reason?: string;
@@ -231,7 +233,18 @@ export function segmentedControl<T extends string | number>(
     const buttons = [...group.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
     const next = (buttons.indexOf(event.target as HTMLButtonElement) + step + buttons.length) % buttons.length;
     buttons[next].focus();
-    if (options.activation !== "manual") choose(enabled[next]);
+    if (options.activation === "manual") tabTo(buttons, buttons[next]);
+    else choose(enabled[next]);
+  };
+  // One Tab stop: the option with the focus, and the chosen one again once the focus has left.
+  const tabTo = (buttons: Iterable<HTMLButtonElement>, stop: HTMLElement | undefined) => {
+    for (const button of buttons) button.tabIndex = button === stop ? 0 : -1;
+  };
+  const onFocusout = (event: FocusEvent) => {
+    const group = event.currentTarget as HTMLElement;
+    if (group.contains(event.relatedTarget as Node | null)) return;
+    const buttons = [...group.querySelectorAll<HTMLButtonElement>("button")];
+    tabTo(buttons, buttons[tabStop ? options.options.indexOf(tabStop) : 0]);
   };
   const reasons = new Map<string, string[]>();
   for (const { disabled, reason, label } of options.options)
@@ -243,11 +256,13 @@ export function segmentedControl<T extends string | number>(
     aria-busy=${busy ? "true" : "false"}
     aria-disabled=${options.disabled || busy ? "true" : "false"}
     @keydown=${onKeydown}
+    @focusout=${options.activation === "manual" ? onFocusout : nothing}
   >
     <div class="family-segmented-track">
       ${options.options.map((option) => {
         const note = option.disabled ? option.reason : option.warning;
-        const name = note ? `${option.label}, ${note}` : option.label;
+        const spoken = option.ariaLabel || option.label;
+        const name = note ? `${spoken}, ${note}` : spoken;
         return html`<button
           type="button"
           class="family-segment"
@@ -370,6 +385,8 @@ export const controlStyles = css`
     color: inherit;
     background: var(--family-surface);
     cursor: pointer;
+    /* Quick presses do not zoom the page. */
+    touch-action: manipulation;
   }
   .family-stepper button:disabled {
     cursor: default;

@@ -121,6 +121,29 @@ export function deviceTile(options: DeviceTileOptions): TemplateResult {
   </div>`;
 }
 
+export interface MainReadingOptions {
+  label?: string;
+  /** Leave it out when the reading is missing. */
+  value?: string;
+  unit?: string;
+  /** What a missing reading says. Default "Unavailable". */
+  missing?: string;
+  className?: string;
+}
+/**
+ * The reading a card is about, beside a `.family-device-disc.large` in its main tile: a small label
+ * and a large value in the text colour. The disc, the bar and the glow carry the state's colour.
+ */
+export function mainReading(options: MainReadingOptions): TemplateResult {
+  return html`<span class=${`family-main-reading ${options.className || ""}`.trim()}
+    >${options.label ? html`<span class="family-main-label">${options.label}</span>` : nothing}${options.value === undefined
+      ? html`<strong class="family-main-value family-unavailable">${options.missing || UNAVAILABLE_TEXT}</strong>`
+      : html`<strong class="family-main-value"
+          >${options.value}${options.unit ? html`<small>${options.unit}</small>` : nothing}</strong
+        >`}</span
+  >`;
+}
+
 export interface MetricTileOptions {
   label: string;
   /** See `DeviceTileOptions.shortName`. */
@@ -349,7 +372,8 @@ export const tileStyles = css`
     transition: background-color 0.16s ease;
   }
   div.family-device-face { cursor: default; }
-  .family-device-face.on { background: var(--tile-face-active); }
+  /* The transparent outline shows in high contrast, which drops fills and glows. */
+  .family-device-face.on { background: var(--tile-face-active); outline: 1px solid transparent; outline-offset: -1px; }
   .family-device-face.on .family-device-state,
   .family-device-face.on .family-device-readings,
   .family-device-face.on .reading .family-device-name,
@@ -380,6 +404,8 @@ export const tileStyles = css`
     box-sizing: border-box;
     text-align: start;
   }
+  /* Without readings the text, or a bar in it, goes to the edge. */
+  .family-device-text:last-child:not(:first-child) { grid-column: 2 / -1; }
 
   .family-device-disc {
     --disc: min(max(36px, calc(var(--family-device-icon-size, 20px) * 1.5)), calc(var(--tile-h, 60px) - 16px));
@@ -403,6 +429,26 @@ export const tileStyles = css`
   /* The main tile of a card: one size for its disc everywhere. */
   .family-device-disc.large { --disc: 52px; }
   .family-device-disc.large ha-icon { --glyph: 30px; }
+  /* What stands beside it. */
+  .family-main-reading { display: grid; gap: 2px; min-width: 0; }
+  .family-main-label { font-size: 12px; font-weight: 400; line-height: 1.3; color: var(--secondary-text-color); }
+  .family-main-value {
+    font-size: 38px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--primary-text-color);
+  }
+  .family-main-value small {
+    margin-inline-start: 3px;
+    font-size: 18px;
+    font-weight: 400;
+    letter-spacing: normal;
+    color: var(--secondary-text-color);
+  }
+  /* A missing reading is a word at a calm size, not a number. */
+  .family-main-value.family-unavailable { font-size: 18px; font-weight: 400; line-height: 1.4; letter-spacing: normal; color: var(--secondary-text-color); }
   .family-device-disc[data-tone] {
     background: color-mix(in srgb, var(--family-tone) 18%, transparent);
     color: color-mix(in srgb, var(--family-tone) 70%, var(--primary-text-color));

@@ -6,7 +6,7 @@ for (const key of ["window", "document", "Document", "HTMLElement", "Element", "
   Object.defineProperty(globalThis, key, { value: window[key], configurable: true });
 }
 const { render, html } = await import("lit");
-const { valueStepper, rangeControl, controlRow, segmentedControl, switchRow, navigationRow, controlStyles, fieldStyles } = await import("../dist/index.js");
+const { valueStepper, rangeControl, controlRow, segmentedControl, switchRow, navigationRow, controlStyles, fieldStyles, tileStyles } = await import("../dist/index.js");
 
 const mount = (template) => {
   const container = document.createElement("div");
@@ -147,9 +147,28 @@ test("with manual activation an arrow key moves the focus and commands nothing",
   cooling.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
   assert.equal(document.activeElement, heating);
   assert.deepEqual(chosen, []);
+  assert.deepEqual([cooling.tabIndex, heating.tabIndex], [-1, 0], "one Tab stop: the option with the focus");
+  heating.blur();
+  assert.deepEqual([cooling.tabIndex, heating.tabIndex], [0, -1], "and the chosen one again afterwards");
   heating.click();
   assert.deepEqual(chosen, ["heating"], "Enter and Space are a click");
   root.remove();
+});
+
+test("an option can have a longer spoken name than its visible word", () => {
+  const root = mount(segmentedControl({
+    label: "Curve", value: "home", onChange() {},
+    options: [{ value: "home", label: "Home", ariaLabel: "Edit home curve" }, { value: "away", label: "Away", ariaLabel: "Edit away curve", disabled: true, reason: "Not set up" }],
+  }));
+  assert.deepEqual([...root.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")), ["Edit home curve", "Edit away curve, Not set up"]);
+  assert.equal(root.querySelector(".family-segment-label").textContent, "Home");
+});
+
+test("high contrast keeps the arrow of a list, the cross of a search and the mark of a lit tile", () => {
+  const forced = fieldStyles.cssText.slice(fieldStyles.cssText.indexOf("@media (forced-colors: active)"));
+  assert.match(forced, /select\.family-input \{[^}]*appearance: auto;[^}]*background-image: none;/);
+  assert.match(forced, /search-cancel-button \{[^}]*background: CanvasText;/);
+  assert.match(tileStyles.cssText, /\.family-device-face\.on \{[^}]*outline: 1px solid transparent;/);
 });
 
 test("pending range is busy, ignores input and keeps its focus", () => {

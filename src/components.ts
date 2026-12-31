@@ -78,7 +78,7 @@ export interface FactRowOptions {
 export function factRow(options: FactRowOptions): TemplateResult {
   const content = html`<span class="family-fact-label">${options.label}</span
     ><strong class=${options.missing ? "family-fact-value family-unavailable" : "family-fact-value"}
-      >${options.value}${options.unit && !options.missing ? html`<small>${options.unit}</small>` : nothing}</strong
+      >${options.value}${options.unit && !options.missing ? html`<small>&nbsp;${options.unit}</small>` : nothing}</strong
     >`;
   const classes = `family-fact ${options.className || ""}`.trim();
   return options.onClick
@@ -509,6 +509,8 @@ export const componentStyles = css`
     color: var(--family-tone, var(--secondary-text-color));
   }
   .family-notice-content {
+    /* An entity id has no spaces to wrap at. */
+    overflow-wrap: anywhere;
     display: grid;
     gap: 2px;
     flex: 1 1 180px;
@@ -602,7 +604,6 @@ export const componentStyles = css`
     font-weight: 400;
   }
   .family-fact-value small {
-    margin-inline-start: 3px;
     color: var(--secondary-text-color);
     font-size: 12px;
     font-weight: 400;
@@ -610,6 +611,10 @@ export const componentStyles = css`
   .family-fact > .family-row-next {
     --family-row-icon-size: 18px;
     margin-inline-start: -4px;
+  }
+  /* Where one fact opens something, the values of the others end on the same line. */
+  .family-facts:has(> button.family-fact) > :not(button).family-fact {
+    padding-inline-end: 26px;
   }
   button.family-fact {
     cursor: pointer;
@@ -620,16 +625,36 @@ export const componentStyles = css`
     outline: 3px solid var(--primary-color);
     outline-offset: 2px;
   }
-  /* An explanation under the group it belongs to. */
+  /* An explanation under the group it belongs to. Its own layer: the glow of a lit row stays behind it. */
   .family-hint {
+    position: relative;
+    z-index: 1;
     margin: 0;
     padding-inline: 12px;
     color: var(--secondary-text-color);
     font-size: 12px;
     line-height: 1.5;
   }
-  .family-group > .family-hint {
+  :is(.family-group, .family-disclosure-content, .family-notice-body) > .family-hint {
     padding-inline: 0;
+  }
+  /* What a dialog asks or explains in a sentence or two. */
+  .family-message {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  /* The name of a grid of tiles in a dialog, in line with the text of a group. */
+  .family-section-title {
+    margin: 0;
+    padding-inline: 12px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  /* A group inside a folded list has that list's face and edges. */
+  .family-disclosure-content > .family-group {
+    padding: 0;
   }
   .family-dialog-header h2 {
     flex: 1;

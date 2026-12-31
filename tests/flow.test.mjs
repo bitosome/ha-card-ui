@@ -436,8 +436,13 @@ test("balanced confirmation footer is opt-in and stays hidden behind a dirty gua
   dirty = true;
   flow.close();
   render(renderFamilyDialog(flow, { ...options, footerLayout: "equal" }), container);
-  assert.equal(container.querySelector("footer"), null);
-  assert.ok(container.querySelector('[aria-label="Unsaved changes"]'));
+  assert.ok(container.querySelector('[aria-label="Unsaved changes"] > .family-message'));
+  assert.equal(container.querySelector("h2").textContent, "Unsaved changes");
+  assert.equal(container.querySelector("dialog").getAttribute("aria-label"), "Unlock car?");
+  assert.ok(container.querySelector("footer").classList.contains("equal"));
+  assert.deepEqual([...container.querySelectorAll("footer button")].map((button) => button.textContent.trim()), ["Keep editing", "Discard changes"]);
+  flow.hostUpdated();
+  assert.ok(document.activeElement === container.querySelector("[data-family-keep]"), "the safe one has the focus");
   flow.discardAndContinue();
   container.remove();
 });

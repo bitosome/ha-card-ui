@@ -168,7 +168,46 @@ export const fieldStyles = css`
   .family-check input:disabled {
     opacity: 0.45;
   }
+  /* A field with its unit inside, at the end: <span class="family-unit-field"><input class="family-input"><span>€/kWh</span></span>.
+     --unit-length: the unit's number of characters, for one longer than four. */
+  .family-unit-field {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .family-unit-field > .family-input {
+    padding-inline-end: calc(var(--unit-length, 4) * 0.58em + 18px);
+  }
+  .family-unit-field > :not(.family-input) {
+    position: absolute;
+    inset-inline-end: 12px;
+    color: var(--secondary-text-color);
+    font-size: 13px;
+    pointer-events: none;
+  }
+  /* The browser's step arrows are a light box over the unit; the keys still work. */
+  .family-unit-field > input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+  .family-unit-field > input[type="number"]::-webkit-inner-spin-button,
+  .family-unit-field > input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  /* High contrast drops drawn arrows, crosses and ticks: the browser's own come back. */
   @media (forced-colors: active) {
+    select.family-input {
+      -webkit-appearance: auto;
+      appearance: auto;
+      padding-inline-end: 12px;
+      background-image: none;
+    }
+    .family-search > .family-input::-webkit-search-cancel-button {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
     .family-check input {
       -webkit-appearance: auto;
       appearance: auto;

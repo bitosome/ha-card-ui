@@ -297,7 +297,7 @@ export function renderFamilyDialog(
             ${uiIcon("back")}
           </button>`
         : nothing}
-      <h2 tabindex="-1" data-family-heading>${options.title}</h2>
+      <h2 tabindex="-1" data-family-heading>${flow.confirmation ? "Unsaved changes" : options.title}</h2>
       ${dialogClose(`Close ${options.title}`, flow.close)}
     </header>
     <div class="family-dialog-body ${options.bodyClass || ""}">
@@ -306,32 +306,21 @@ export function renderFamilyDialog(
         : nothing}
       ${flow.confirmation
         ? html`<section aria-label="Unsaved changes">
-            <p>${flow.confirmation}</p>
-            <div class="family-actions">
-              <button
-                class="family-action"
-                type="button"
-                data-family-keep
-                @click=${flow.keepEditing}
-              >
-                Keep editing
-              </button>
-              <button
-                class="family-action destructive"
-                type="button"
-                @click=${flow.discardAndContinue}
-              >
-                Discard changes
-              </button>
-            </div>
+            <p class="family-message">${flow.confirmation}</p>
           </section>`
         : nothing}
       <div ?hidden=${!!flow.confirmation}>${options.content}</div>
     </div>
-    ${options.footer != null &&
-    options.footer !== nothing &&
-    options.footer !== false &&
-    !flow.confirmation
+    ${flow.confirmation
+      ? html`<footer class="family-dialog-footer equal">
+          <button class="family-action" type="button" data-family-keep @click=${flow.keepEditing}>
+            Keep editing
+          </button>
+          <button class="family-action destructive" type="button" @click=${flow.discardAndContinue}>
+            Discard changes
+          </button>
+        </footer>`
+      : options.footer != null && options.footer !== nothing && options.footer !== false
       ? html`<footer class="family-dialog-footer ${options.footerLayout === "equal" ? "equal" : ""}">${options.footer}</footer>`
       : nothing}
   </dialog>`;
