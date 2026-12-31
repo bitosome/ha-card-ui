@@ -1,16 +1,27 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { pendingIndicator } from "./components.js";
+import { ifDefined } from "lit/directives/if-defined.js";
+import { pendingIndicator, type Tone } from "./components.js";
 import { UNAVAILABLE_TEXT } from "./format.js";
 
 /**
  * Fill of the icon disc while on: a light or switch, a metered plug, an open lock or gate, a
- * heater. `GLOW_COLORS` holds the glow of each tone.
+ * heater, work in progress. `GLOW_COLORS` holds the glow of each tone.
  */
-export type DeviceTileTone = "on" | "power" | "alert" | "heat";
+export type DeviceTileTone = "on" | "power" | "alert" | "heat" | "active";
 
 export interface DeviceTileOptions {
   name: string;
+  /** Takes the place of a name that would wrap in a third of a phone, e.g. "Nozzle L". */
+  shortName?: string;
   icon?: string;
+  /**
+   * A reading: the value stands out and the name becomes its small label. The state then says
+   * something about the value, e.g. "of 220 °C".
+   */
+  value?: string;
+  unit?: string;
+  /** At rest, tints the disc: a reading that is good, or that needs attention. */
+  status?: Tone;
   /** Colours the disc. The card also puts it on the button, as `aria-pressed` for a switch. */
   on?: boolean;
   tone?: DeviceTileTone;
@@ -21,6 +32,8 @@ export interface DeviceTileOptions {
   state?: string;
   /** At most two short readings, already formatted; the first is emphasised. */
   readings?: string[];
+  /** Between the name and the state, e.g. a row of small discs. */
+  body?: unknown;
   /** The command is on its way: the shared busy marker takes the place of the icon. */
   pending?: boolean;
   /** The entity is missing: alert icon, error colours and `Unavailable` instead of the state. */
@@ -48,13 +61,17 @@ export function deviceTile(options: DeviceTileOptions): TemplateResult {
     options.on && !options.unavailable ? "on" : "",
     options.unavailable ? "unavailable" : "",
   ].filter(Boolean).join(" ");
+  const reading = options.value !== undefined;
+  const status = options.status && options.status !== "neutral" && !options.on && !options.unavailable
+    ? options.status
+    : undefined;
   return html`<div
-    class=${`family-device-tile ${options.className || ""}`.trim()}
+    class=${`family-device-tile ${reading ? "reading" : ""} ${options.className || ""}`.replace(/\s+/g, " ").trim()}
     style=${options.style || nothing}
   >
     <div class="family-device-layout">
       ${icon || options.pending
-        ? html`<span class=${disc} data-device-tone=${options.tone || "on"}
+        ? html`<span class=${disc} data-device-tone=${options.tone || "on"} data-tone=${ifDefined(status)}
             >${options.pending
               ? pendingIndicator()
               : html`<ha-icon .icon=${icon} aria-hidden="true"></ha-icon>`}</span
@@ -62,8 +79,17 @@ export function deviceTile(options: DeviceTileOptions): TemplateResult {
         : nothing}
       <span class="family-device-text">
         ${options.name
-          ? html`<span class="family-device-name">${options.name}</span>`
+          ? options.shortName
+            ? html`<span class="family-device-name full">${options.name}</span
+                ><span class="family-device-name short" aria-hidden="true">${options.shortName}</span>`
+            : html`<span class="family-device-name">${options.name}</span>`
           : nothing}
+        ${reading && !options.unavailable
+          ? html`<span class="family-device-value"
+              >${options.value}${options.unit ? html`<small>${options.unit}</small>` : nothing}</span
+            >`
+          : nothing}
+        ${options.body ?? nothing}
         ${state || fault
           ? html`<span class="family-device-state"
               >${fault
@@ -87,11 +113,117 @@ export function deviceTile(options: DeviceTileOptions): TemplateResult {
   </div>`;
 }
 
+export interface MetricTileOptions {
+  label: string;
+  /** See `DeviceTileOptions.shortName`. */
+  shortLabel?: string;
+  value: string;
+  unit?: string;
+  icon?: string;
+  /** `false`: the reading is missing, and says so. */
+  available?: boolean;
+  /** A line under the value, e.g. its target. */
+  note?: string;
+  /** Tints the disc. With `status` in words, for a screen reader and as the tile's title. */
+  tone?: Tone;
+  status?: string;
+  /** What is measured is at work: the disc is filled in `activeTone`, and the face is brighter. */
+  on?: boolean;
+  activeTone?: DeviceTileTone;
+  onClick?: (event: MouseEvent) => unknown;
+  /** The click opens a dialog. */
+  hasPopup?: "dialog";
+  /** Accessible name when the visible text lacks context, e.g. where the click leads. */
+  ariaLabel?: string;
+  className?: string;
+}
+
+/**
+ * One reading as a tile of `.family-tile-grid`: the same shape as a device tile, with the value
+ * standing out. The card puts it in a `.family-tile-wrap` with a glow where it needs one.
+ */
+export function metricTile(options: MetricTileOptions): TemplateResult {
+  const missing = options.available === false;
+  const content = html`${deviceTile({
+    name: options.label,
+    shortName: options.shortLabel,
+    icon: options.icon,
+    value: options.value,
+    unit: options.unit,
+    state: options.note,
+    status: options.tone,
+    on: options.on,
+    tone: options.activeTone,
+    unavailable: missing,
+  })}${options.status && !missing && !options.ariaLabel
+    ? html`<span class="family-visually-hidden">${options.status}</span>`
+    : nothing}`;
+  const classes = `family-device-face ${options.on && !missing ? "on" : ""} ${options.className || ""}`.replace(/\s+/g, " ").trim();
+  return options.onClick
+    ? html`<button
+        type="button"
+        class=${classes}
+        title=${ifDefined(options.status)}
+        aria-label=${ifDefined(options.ariaLabel)}
+        aria-haspopup=${ifDefined(options.hasPopup)}
+        @click=${options.onClick}
+      >${content}</button>`
+    : html`<div class=${classes} title=${ifDefined(options.status)}>${content}</div>`;
+}
+
+export interface NavigationTile {
+  label: string;
+  icon: string;
+  /** Pass `event.currentTarget` to `flow.open`, so closing returns focus to the tile. */
+  onClick: (event: MouseEvent) => unknown;
+  /** `data-nav`, for the card's own tests and focus handling. */
+  id?: string;
+  /** A second line, only when it says something the page is opened for. */
+  secondary?: string;
+  /** The tile opens a dialog, and says so. `false` for one that acts or leads elsewhere. */
+  hasPopup?: "dialog" | false;
+  pending?: boolean;
+  disabled?: boolean;
+}
+
+/** The card's pages, as tiles of the same shape and in the same grid as everything above them. */
+export function navigationTiles(options: { label: string; items: readonly NavigationTile[] }): TemplateResult {
+  return html`<nav class="family-navigation family-tile-grid" aria-label=${options.label}>
+    ${options.items.map((item) => html`<button
+      type="button"
+      class="family-device-face"
+      data-nav=${ifDefined(item.id)}
+      aria-haspopup=${ifDefined(item.hasPopup === false ? undefined : "dialog")}
+      aria-busy=${ifDefined(item.pending ? "true" : undefined)}
+      ?disabled=${!!item.disabled || !!item.pending}
+      @click=${item.onClick}
+    >${deviceTile({ name: item.label, icon: item.icon, state: item.secondary, pending: item.pending })}</button>`)}
+  </nav>`;
+}
+
 /**
  * The device tile and its face. Tile faces, corners and disc colours are family tokens
  * (`designTokens`, `familyStyles`); compose this after them.
  */
 export const tileStyles = css`
+  /* Every tile of a card stands in this grid, so their edges line up. Three share a row; one or
+   * two left over share theirs in halves, and four are two rows of two. Only a single tile takes
+   * the whole width. */
+  .family-tile-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--tile-gap, 8px);
+    min-width: 0;
+  }
+  .family-tile-grid > * { grid-column: span 2; min-width: 0; }
+  .family-tile-grid > :nth-child(3n + 1):nth-last-child(4),
+  .family-tile-grid > :nth-child(3n + 2):nth-last-child(3),
+  .family-tile-grid > :nth-child(3n + 3):nth-last-child(2),
+  .family-tile-grid > :nth-child(3n + 1):nth-last-child(1),
+  .family-tile-grid > :nth-child(3n + 1):nth-last-child(2),
+  .family-tile-grid > :nth-child(3n + 2):nth-last-child(1) { grid-column: span 3; }
+  .family-tile-grid > :first-child:last-child:only-child { grid-column: 1 / -1; }
+
   /* Face for a card's own <button>; the wrapper around it needs a definite width. */
   .family-device-face {
     position: relative;
@@ -114,9 +246,12 @@ export const tileStyles = css`
     touch-action: manipulation;
     transition: background-color 0.16s ease;
   }
+  div.family-device-face { cursor: default; }
   .family-device-face.on { background: var(--tile-face-active); }
   .family-device-face.on .family-device-state,
-  .family-device-face.on .family-device-readings { color: var(--family-muted-active); }
+  .family-device-face.on .family-device-readings,
+  .family-device-face.on .reading .family-device-name,
+  .family-device-face.on .family-device-value small { color: var(--family-muted-active); }
   .family-device-face:disabled { cursor: default; }
   /* A command on its way stays fully readable, also where the card dims its disabled buttons. */
   .family-device-face[aria-busy="true"]:disabled { opacity: 1; cursor: progress; }
@@ -168,6 +303,11 @@ export const tileStyles = css`
     color: var(--status-icon-on-color, #ffffff);
   }
   .family-device-disc.on[data-device-tone="heat"] { background: var(--status-heat-color, #ff7043); }
+  .family-device-disc.on[data-device-tone="active"] { background: var(--family-active); }
+  .family-device-disc[data-tone] {
+    background: color-mix(in srgb, var(--family-tone) 18%, transparent);
+    color: color-mix(in srgb, var(--family-tone) 70%, var(--primary-text-color));
+  }
   .family-device-disc.unavailable {
     background: color-mix(in srgb, var(--family-error) 22%, transparent);
     color: var(--family-error);
@@ -185,6 +325,30 @@ export const tileStyles = css`
     -webkit-line-clamp: 2;
     overflow: hidden;
     overflow-wrap: break-word;
+  }
+  .family-device-name.short { display: none; }
+  /* A reading: its name is the label, and the value is what one looks for. */
+  .reading .family-device-name {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--secondary-text-color);
+  }
+  .family-device-value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 3px;
+    font-size: var(--family-device-value-size, 18px);
+    line-height: 22px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--primary-text-color);
+    overflow-wrap: anywhere;
+  }
+  .family-device-value small {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--secondary-text-color);
   }
   .family-device-state {
     display: flex;
@@ -239,6 +403,9 @@ export const tileStyles = css`
     .family-device-layout { column-gap: 5px; padding: 6px 4px 6px clamp(4px, calc(100cqi - 100px), 10px); }
     .family-device-disc { --disc: 28px; }
     .family-device-name { font-size: var(--family-device-name-size, 12px); }
+    .family-device-name.short { display: -webkit-box; }
+    .family-device-name.full:not(:last-child) { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+    .family-device-value { justify-content: center; }
     .family-device-text { align-items: center; text-align: center; }
     .family-device-readings { justify-content: center; text-align: center; }
   }

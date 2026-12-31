@@ -157,47 +157,6 @@ export function stateChip(options: {
         >${contents}</span
       >`;
 }
-export function metricTile(options: {
-  label: string;
-  value: string;
-  unit?: string;
-  icon?: string;
-  available?: boolean;
-  tone?: Tone;
-  status?: string;
-  onClick?: () => unknown;
-}) {
-  const content = html`<span class="family-metric-top"
-      >${icon(options.icon)}${options.status
-        ? html`<span
-            class="family-metric-trailing"
-            data-tone=${options.tone || "neutral"}
-            title=${options.status}
-            aria-label=${options.status}
-            >●</span
-          >`
-        : nothing}
-      <span class="family-metric-label">${options.label}</span></span
-    ><span
-      class="family-metric-value ${options.available === false
-        ? "missing"
-        : ""}"
-      >${options.available === false
-        ? "Unavailable"
-        : options.value}${options.unit && options.available !== false
-        ? html`<small>${options.unit}</small>`
-        : nothing}</span
-    >`;
-  return options.onClick
-    ? html`<button
-        type="button"
-        class="family-metric family-surface"
-        @click=${options.onClick}
-      >
-        ${content}
-      </button>`
-    : html`<div class="family-metric family-surface">${content}</div>`;
-}
 type NoticeAction = Omit<ActionPillOptions, "label" | "onClick"> & {
   label: string;
   onClick: () => unknown;
@@ -276,8 +235,44 @@ export function asyncState(options: {
       : undefined,
   });
 }
+export interface TelemetryItem {
+  label: string;
+  value: string;
+  icon: string;
+  /** Its icon takes the colour of work in progress. */
+  on?: boolean;
+  missing?: boolean;
+  onClick?: (event: MouseEvent) => unknown;
+  /** Accessible name when the visible text lacks context, e.g. where the click leads. */
+  ariaLabel?: string;
+}
+
+/**
+ * Small readings that explain the main value of the tile they are in, as in Space Hub's weather.
+ * A reading that stands on its own is a `metricTile` in the card's grid instead.
+ */
+export function telemetry(options: { label: string; items: readonly TelemetryItem[]; columns?: number }) {
+  return html`<div
+    class="family-telemetry icons"
+    role="group"
+    aria-label=${options.label}
+    style=${`--family-telemetry-columns:${options.columns ?? Math.min(3, options.items.length)}`}
+  >
+    ${options.items.map((item) => {
+      const content = html`${icon(item.icon)}<span class="family-telemetry-label">${item.label}</span
+        ><span class=${`family-telemetry-value ${item.missing ? "family-unavailable" : ""}`.trim()}>${item.value}</span>`;
+      const classes = `family-telemetry-cell ${item.on ? "on" : ""}`.trim();
+      return item.onClick
+        ? html`<button type="button" class=${classes} aria-label=${ifDefined(item.ariaLabel)} @click=${item.onClick}>${content}</button>`
+        : html`<div class=${classes}>${content}</div>`;
+    })}
+  </div>`;
+}
+
 export function disclosure(options: {
   label: string;
+  /** In a disc on the left, as in `navigationRow`. */
+  icon?: string;
   expanded: boolean;
   onToggle: () => unknown;
   content: unknown;
@@ -290,7 +285,9 @@ export function disclosure(options: {
       aria-expanded=${String(options.expanded)}
       @click=${options.onToggle}
     >
-      <span>${options.label}</span>${options.summary ?? nothing}${icon(
+      ${options.icon
+        ? html`<span class="family-row-disc" data-tone="neutral">${icon(options.icon)}</span>`
+        : nothing}<span class="family-disclosure-label">${options.label}</span>${options.summary ?? nothing}${icon(
         options.expanded ? "mdi:chevron-up" : "mdi:chevron-down",
       )}</button
     >${options.expanded ? html`<div>${options.content}</div>` : nothing}
@@ -417,19 +414,6 @@ export const componentStyles = css`
     background: transparent;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--secondary-text-color) 40%, transparent);
   }
-  .family-metric-trailing[data-tone] {
-    color: var(--family-tone, var(--secondary-text-color));
-  }
-  button.family-metric {
-    font: inherit;
-    color: inherit;
-    border: 0;
-    cursor: pointer;
-  }
-  button.family-metric:focus-visible {
-    outline: 3px solid var(--primary-color);
-    outline-offset: 3px;
-  }
   .family-notice {
     position: relative;
     z-index: 1;
@@ -491,10 +475,12 @@ export const componentStyles = css`
     font: inherit;
     cursor: pointer;
   }
-  .family-disclosure-toggle > span:first-child {
+  .family-disclosure-label {
     flex: 1;
+    font-size: 14px;
+    font-weight: 600;
   }
-  .family-disclosure-toggle ha-icon {
+  .family-disclosure-toggle > ha-icon {
     width: 22px;
     height: 22px;
     --mdc-icon-size: 22px;

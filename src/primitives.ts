@@ -217,23 +217,30 @@ export const headerStyles = css`
   .family-header {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 8px 8px 3px;
+    gap: 10px;
+    padding: 4px 4px 4px;
   }
+  /* The disc of a room in Space Hub, in its size and place. */
   .family-brand {
-    width: 46px;
-    height: 46px;
-    flex: 0 0 46px;
-    border-radius: 14px;
+    width: 56px;
+    height: 56px;
+    flex: 0 0 56px;
+    border-radius: 31%;
     display: grid;
     place-items: center;
     background: var(--disc-rest);
     color: var(--secondary-text-color);
+    transition: background-color 0.16s ease, color 0.16s ease;
   }
   .family-brand ha-icon {
-    width: 26px;
-    height: 26px;
-    --mdc-icon-size: 26px;
+    width: 36px;
+    height: 36px;
+    --mdc-icon-size: 36px;
+  }
+  /* The device is at work: the disc lights up, as a room's does with its light. */
+  .family-brand.on {
+    background: var(--family-brand-fill, var(--family-active));
+    color: var(--icon-on-fill);
   }
   .family-identity {
     min-width: 0;
@@ -253,87 +260,8 @@ export const headerStyles = css`
     line-height: 1.4;
     overflow-wrap: anywhere;
   }
-`;
-export const metricStyles = css`
-  .family-metrics {
-    display: grid;
-    grid-template-columns: repeat(
-      var(--family-metric-columns, 2),
-      minmax(0, 1fr)
-    );
-    gap: 8px;
-    align-items: stretch;
-  }
-  .family-metric {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    text-align: start;
-    padding: 12px;
-    display: grid;
-    grid-template-rows: 1fr auto;
-    gap: 6px;
-    min-height: var(--family-metric-height, 100px);
-  }
-  .family-metric-top {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: 18px auto;
-    gap: 6px 4px;
-    align-items: center;
-    color: var(--secondary-text-color);
-  }
-  .family-metric-top ha-icon {
-    width: 18px;
-    height: 18px;
-    --mdc-icon-size: 18px;
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .family-metric-top .family-metric-trailing {
-    width: 16px;
-    height: 16px;
-    --mdc-icon-size: 16px;
-    grid-column: 2;
-    opacity: 0.6;
-  }
-  .family-metric-label {
-    grid-column: 1/-1;
-    grid-row: 2;
-    min-width: 0;
-    font-size: 12px;
-    line-height: 1.3;
-    overflow-wrap: anywhere;
-  }
-  .family-metric-value {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 2px 3px;
-    font-size: clamp(22px, 6.4cqw, 28px);
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    line-height: 1.1;
-    font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
-  }
-  .family-metric-value small {
-    font-size: 12px;
-    font-weight: 400;
-    letter-spacing: 0;
-    color: var(--secondary-text-color);
-  }
-  .family-metric-value.missing {
-    font-size: 13px;
-    line-height: 1.4;
-    letter-spacing: 0;
-    min-height: 28px;
-    align-items: center;
-  }
-  @container (max-width:340px) {
-    .family-metric {
-      padding: 10px;
-    }
+  @media (prefers-reduced-motion: reduce) {
+    .family-brand { transition: none; }
   }
 `;
 export const telemetryStyles = css`
@@ -378,47 +306,62 @@ export const telemetryStyles = css`
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
+  /* Small readings inside a tile, as in Space Hub's weather: the icon on the left of both lines,
+   * and a fainter face of its own instead of a line between them. */
+  .family-telemetry.icons {
+    gap: 6px;
+    padding: 0;
+  }
+  .family-telemetry.icons .family-telemetry-cell {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-auto-rows: auto;
+    align-content: center;
+    align-items: center;
+    justify-items: start;
+    gap: 1px 7px;
+    min-height: 44px;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: calc(var(--tile-border-radius, 12px) - 4px);
+    background: color-mix(in srgb, var(--primary-text-color) 5%, transparent);
+  }
+  .family-telemetry.icons ha-icon {
+    grid-row: 1 / span 2;
+    display: flex;
+    width: 20px;
+    height: 20px;
+    --mdc-icon-size: 20px;
+    color: var(--secondary-text-color);
+  }
+  .family-telemetry.icons .on ha-icon {
+    color: var(--family-telemetry-on, var(--family-active-text));
+  }
+  .family-telemetry.icons .family-telemetry-label {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  .family-telemetry.icons .family-telemetry-value {
+    line-height: 1.3;
+  }
+  button.family-telemetry-cell {
+    cursor: pointer;
+  }
+  button.family-telemetry-cell:focus-visible {
+    outline: 3px solid var(--primary-color);
+    outline-offset: -3px;
+  }
   @container (max-width:340px) {
     .family-telemetry-cell {
       padding-inline: 10px;
     }
-  }
-`;
-export const navigationStyles = css`
-  .family-navigation {
-    display: grid;
-    grid-template-columns: repeat(var(--family-nav-columns, 4), minmax(0, 1fr));
-    gap: 4px;
-    padding: 5px;
-    background: var(--family-tile);
-    border-radius: var(--tile-border-radius, 12px);
-    position: relative;
-    z-index: 1;
-  }
-  .family-navigation button {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    min-height: 56px;
-    padding: 8px 4px;
-    border: 0;
-    background: transparent;
-    border-radius: max(0px, calc(var(--tile-border-radius, 12px) - 3px));
-    font: inherit;
-    font-size: 12px;
-    color: var(--secondary-text-color);
-    cursor: pointer;
-  }
-  .family-navigation button[aria-current="page"] {
-    background: var(--family-surface);
-    color: var(--primary-text-color);
-    box-shadow: 0 2px 8px #0001;
-  }
-  .family-navigation button:focus-visible {
-    outline: 3px solid var(--primary-color);
-    outline-offset: 1px;
+    .family-telemetry.icons {
+      gap: 4px;
+    }
+    .family-telemetry.icons .family-telemetry-cell {
+      column-gap: 5px;
+      padding-inline: 5px;
+    }
   }
 `;
 export const dialogStyles = css`

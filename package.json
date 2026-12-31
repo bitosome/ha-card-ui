@@ -1,6 +1,6 @@
 {
   "name": "@bitosome/ha-card-ui",
-  "version": "1.15.0",
+  "version": "2.0.0",
   "description": "Shared build-time components and interaction controllers for bitosome Home Assistant cards and panels",
   "type": "module",
   "main": "dist/index.js",

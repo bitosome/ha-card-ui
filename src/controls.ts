@@ -151,13 +151,13 @@ export function controlRow(options: {
   label: string;
   secondary?: unknown;
   icon?: string;
+  /** Tints the icon disc, e.g. `accent` for something at work. */
+  tone?: Tone;
   control: unknown;
   className?: string;
 }): TemplateResult {
   return html`<div class="family-control-row ${options.className || ""}">
-    ${options.icon
-      ? html`<ha-icon .icon=${options.icon} aria-hidden="true"></ha-icon>`
-      : nothing}<span class="family-control-copy"
+    ${rowDisc(options.icon, options.tone)}<span class="family-control-copy"
       ><strong>${options.label}</strong>${options.secondary
         ? html`<small>${options.secondary}</small>`
         : nothing}</span
